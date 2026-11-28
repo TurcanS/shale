@@ -19,6 +19,8 @@ RowLayout {
     property string mutedGlyph: "mute"
     // With a hint, a trailing chevron opens this level's detail page.
     property string detailHint: ""
+    // Keeps a chevron's room without one, so values line up under a row that has it.
+    property bool alignDetail: false
     // The name beside the track; rows a glyph already names (volume, brightness) can hide it.
     property bool showTitle: title !== ""
     property bool glow: false
@@ -178,5 +180,12 @@ RowLayout {
         Layout.leftMargin: -Theme.gapXs
         Layout.rightMargin: -4
         onClicked: root.detailRequested()
+    }
+    Item {
+        visible: root.alignDetail && root.detailHint === ""
+        implicitWidth: Theme.controlSmall
+        implicitHeight: Theme.controlSmall
+        Layout.leftMargin: -Theme.gapXs
+        Layout.rightMargin: -4
     }
 }

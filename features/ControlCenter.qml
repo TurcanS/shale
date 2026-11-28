@@ -437,8 +437,20 @@ FocusScope {
     function outputGlyph(name) {
         return /hdmi|displayport/i.test(name) ? "hdmi" : /head(phone|set)|earbud|earphone|airpods|buds/i.test(name) ? "headphones" : "speaker";
     }
+    // A built-in sound card (a PCI node) is named by what it drives: Speakers, HDMI (HDMI 2 … for the extra ports)
+    // or Microphone; Bluetooth and USB devices keep their own names. The full name stays in the key's hint.
     function outputName(node) {
         const name = node.description || node.nickname || node.name || "";
+        const id = node.name || "";
+        if (/^alsa_(output|input)\.pci-/.test(id)) {
+            if (id.startsWith("alsa_input."))
+                return "Microphone";
+            if (/hdmi|displayport/i.test(id + " " + name)) {
+                const extra = /-extra(\d+)/.exec(id);
+                return extra ? "HDMI " + (Number(extra[1]) + 1) : "HDMI";
+            }
+            return "Speakers";
+        }
         return name.replace(/\s+(analog|digital) (stereo|surround|mono).*$/i, "").replace(/^built-in audio$/i, "Speakers") || name;
     }
     function streamName(node) {
@@ -585,352 +597,378 @@ FocusScope {
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }
-        ScrollView {
-            id: controlScroll
-            ScrollBar.vertical: C.ScrollBar {
-                parent: controlScroll
-                x: controlScroll.width - width
-                y: controlScroll.topPadding
-                height: controlScroll.availableHeight
-            }
-            opacity: root.pageProgress
-            transform: Translate {
-                x: Theme.reduced ? 0 : (1 - root.pageProgress) * 6
-            }
+        // The page scrolls under the power row; a fade at its foot says more lies below.
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: 0
             Layout.preferredHeight: 0
-            contentWidth: availableWidth
-            clip: true
-            ColumnLayout {
-                id: controlContent
-                width: controlScroll.availableWidth
-                spacing: Theme.gapS
-                C.FocusScroller {
-                    flickable: controlScroll.contentItem
-                    content: controlContent
-                    Layout.preferredHeight: 0
-                    Layout.preferredWidth: 0
+            ScrollView {
+                id: controlScroll
+                ScrollBar.vertical: C.ScrollBar {
+                    parent: controlScroll
+                    x: controlScroll.width - width
+                    y: controlScroll.topPadding
+                    height: controlScroll.availableHeight
                 }
+                opacity: root.pageProgress
+                transform: Translate {
+                    x: Theme.reduced ? 0 : (1 - root.pageProgress) * 6
+                }
+                anchors.fill: parent
+                contentWidth: availableWidth
+                clip: true
                 ColumnLayout {
-                    visible: ShellState.detail === ""
-                    Layout.fillWidth: true
+                    id: controlContent
+                    width: controlScroll.availableWidth
                     spacing: Theme.gapS
-                    // A newer Shale, or what the last update brought: the page behind the arrow lists the changes.
-                    C.ListRow {
-                        visible: Updates.available || !!Updates.recent
-                        Layout.fillWidth: true
-                        text: Updates.available ? "Update available" : "Updated to " + Updates.installed
-                        subtitle: Updates.available ? Updates.installed + " → " + Updates.latest + " · " + Updates.changes(Updates.count) : "See what changed"
-                        glyph: "update"
-                        positive: true
-                        checkmark: false
-                        hint: "What changed"
-                        onClicked: ShellState.detail = "update"
-                        trailing: C.Icon { name: "chevron"; color: Theme.textDim; Layout.rightMargin: 4 }
+                    C.FocusScroller {
+                        flickable: controlScroll.contentItem
+                        content: controlContent
+                        Layout.preferredHeight: 0
+                        Layout.preferredWidth: 0
                     }
-                    // Every tile here is an on/off switch; Wi-Fi and Bluetooth open their page from the arrow.
-                    GridLayout {
+                    ColumnLayout {
+                        visible: ShellState.detail === ""
                         Layout.fillWidth: true
-                        columns: 2
-                        rowSpacing: Theme.gapS
-                        columnSpacing: Theme.gapS
-                        Repeater {
-                            model: root.shownTiles
-                            C.QuickTile {
-                                id: quickTile
-                                required property string modelData
-                                required property int index
-                                readonly property var info: root.tile(modelData)
-                                // Opening Control, the tiles seat in their rails one after another.
-                                opacity: seat.shown
-                                transform: [
-                                    Translate {
-                                        y: quickTile.sunk
-                                    },
-                                    C.Cascade {
-                                        id: seat
-                                        panel: "control"
-                                        order: quickTile.index
-                                        dy: -14
-                                    }
-                                ]
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                Layout.preferredWidth: 1
-                                Layout.preferredHeight: Math.max(60, Theme.body * 4.2)
-                                text: info.text
-                                glyph: info.glyph
-                                selected: info.selected
-                                subtitle: info.subtitle
-                                hint: info.hint
-                                detailHint: info.detailHint
-                                enabled: info.enabled
-                                Accessible.role: info.switch ? Accessible.CheckBox : Accessible.Button
-                                Accessible.checkable: !!info.switch
-                                Accessible.checked: !!info.switch && selected
-                                onClicked: root.activateTile(modelData)
-                                onDetailRequested: quickTile.info.detail === "airdrop" ? ShellState.open("airdrop") : ShellState.detail = quickTile.info.detail
-                            }
-                        }
-                    }
-                    // Volume (with its glow), microphone and brightness; each icon mutes, the arrow opens the mixer.
-                    C.Card {
-                        visible: root.arrangement.sections.levels
-                        Layout.fillWidth: true
-                        implicitHeight: levelRows.implicitHeight + 20
-                        ColumnLayout {
-                            id: levelRows
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            anchors.topMargin: 10
-                            anchors.bottomMargin: 10
-                            spacing: 6
-                            C.SliderRow {
-                                Layout.fillWidth: true
-                                title: "Volume"
-                                showTitle: false
-                                glow: true
-                                muteable: true
-                                muted: Services.muted
-                                onIconClicked: Services.toggleMute()
-                                value: Services.volume
-                                maximum: ShellState.setting("amplification", false) ? 1.5 : 1
-                                enabled: Services.audioAvailable
-                                detailHint: "Mixer"
-                                onDetailRequested: ShellState.detail = "audio"
-                                onMoved: value => Services.setVolume(value)
-                            }
-                            C.SliderRow {
-                                Layout.fillWidth: true
-                                visible: Services.audioAvailable && !!Services.input
-                                title: "Microphone"
-                                showTitle: false
-                                glyph: "mic"
-                                mutedGlyph: "mic-off"
-                                muteable: true
-                                muted: Services.micMuted
-                                onIconClicked: Services.toggleMicMute()
-                                value: Services.micVolume
-                                onMoved: value => Services.setMicVolume(value)
-                            }
-                            C.SliderRow {
-                                Layout.fillWidth: true
-                                title: "Brightness"
-                                showTitle: false
-                                glyph: "sun"
-                                // Desktops have no backlight; setting it needs brightnessctl.
-                                visible: ShellState.brightness >= 0 && Backend.has("brightnessctl", true)
-                                value: Math.max(0, ShellState.brightness)
-                                onMoved: value => {
-                                    ShellState.brightness = value;
-                                    brightnessDebounce.restart();
-                                }
-                            }
-                        }
-                    }
-                    // The real sinks; the chosen one shows live bars. Apps playing now follow it and have their own levels.
-                    C.Card {
-                        visible: root.arrangement.sections.levels && Services.audioAvailable && Services.audioOutputs.length > 0
-                        Layout.fillWidth: true
-                        implicitHeight: outputModule.implicitHeight + 20
-                        ColumnLayout {
-                            id: outputModule
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            anchors.topMargin: 10
-                            anchors.bottomMargin: 10
-                            spacing: 10
-                            ControlModuleHeader {
-                                title: "Output"
-                                // With one device there is nothing to choose: its name sits in the note instead.
-                                note: Services.audioOutputs.length === 1 ? root.outputName(Services.audioOutputs[0]) + " · playing apps follow" : "playing apps follow"
-                                Layout.minimumHeight: 0
-                            }
-                            GridLayout {
-                                visible: Services.audioOutputs.length > 1
-                                Layout.fillWidth: true
-                                columns: Math.max(1, Math.min(3, Services.audioOutputs.length))
-                                rowSpacing: 6
-                                columnSpacing: 6
-                                Accessible.role: Accessible.Grouping
-                                Accessible.name: "Sound output"
-                                Repeater {
-                                    model: Services.audioOutputs
-                                    OutputKey {}
-                                }
-                            }
-                            Repeater {
-                                model: Services.audioStreams
-                                AppLevel {}
-                            }
-                        }
-                    }
-                    // A focus session: popups held, a ring in the bar, then one digest of what came in.
-                    C.Card {
-                        visible: root.arrangement.sections.focus
-                        Layout.fillWidth: true
-                        implicitHeight: focusModule.implicitHeight + 20
-                        // Title and state on the left, the lengths on the right, in one line.
-                        RowLayout {
-                            id: focusModule
-                            anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
-                            anchors.topMargin: 10
-                            anchors.bottomMargin: 10
-                            spacing: Theme.gapS
-                            // The name and state open the Focus page: its ring, Pause, and what came in.
-                            C.Button {
-                                id: focusOpen
-                                flat: true
-                                hint: "Focus page"
-                                Accessible.name: "Focus, " + focusState.text
-                                Layout.fillWidth: true
-                                Layout.leftMargin: -6
-                                implicitHeight: 40
-                                leftPadding: 6
-                                rightPadding: 6
-                                onClicked: ShellState.detail = "focus"
-                                contentItem: RowLayout {
-                                    spacing: 6
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 0
-                                        C.Label {
-                                            text: "Focus"
-                                            font.weight: Font.DemiBold
-                                            Layout.fillWidth: true
-                                        }
-                                        C.Label {
-                                            id: focusState
-                                            text: Focus.paused ? "paused · " + Focus.minutesText(Focus.remainingSeconds) + " left" : Focus.active ? Focus.minutesText(Focus.remainingSeconds) + " left · held" : "not running"
-                                            color: Theme.textDim
-                                            font.pixelSize: Theme.small
-                                            Layout.fillWidth: true
-                                        }
-                                    }
-                                    C.Icon {
-                                        name: "chevron"
-                                        size: 14
-                                        color: focusOpen.hovered || focusOpen.visualFocus ? Theme.textSecondary : Theme.textDim
-                                    }
-                                }
-                            }
-                            ControlSmallKey {
-                                visible: Focus.active
-                                text: "+5"
-                                hint: "Five more minutes"
-                                onClicked: Focus.extend(5)
-                            }
-                            C.Segmented {
-                                fill: false
-                                trackColor: Theme.well
-                                segmentHeight: 32
-                                model: [{key: 0, text: "Off", hint: "No focus session"}, {key: 25, text: "25", hint: "Focus for 25 minutes"},
-                                        {key: 50, text: "50", hint: "Focus for 50 minutes"}, {key: 90, text: "90", hint: "Focus for 90 minutes"}]
-                                current: Focus.active ? Focus.lastMinutes : 0
-                                onActivated: key => key === 0 ? Focus.end(true) : Focus.start(key)
-                            }
-                        }
-                    }
-                    C.ListRow {
-                        visible: root.arrangement.sections.media
-                        Layout.fillWidth: true
-                        text: Services.player ? (Services.player.trackTitle || "Now playing") : "Nothing playing"
-                        subtitle: Services.player ? (Services.player.trackArtist || Services.player.identity) : "Player"
-                        glyph: "music"
-                        hint: "Player"
-                        onClicked: ShellState.detail = "media"
-                        trailing: C.Button {
-                            implicitWidth: 36
-                            implicitHeight: 36
-                            glyph: Services.player && Services.player.isPlaying ? "pause" : "play"
-                            hint: Services.player && Services.player.isPlaying ? "Pause" : "Play"
-                            accent: true
-                            enabled: !!Services.player && Services.player.canTogglePlaying
-                            onClicked: Services.player.togglePlaying()
-                        }
-                    }
-                }
-                // The mixer: channel strips for the output, each app and the microphone (scrolling sideways when
-                // there are many), then the equalizer.
-                ControlSound {
-                    id: soundView
-                    control: root
-                }
-                // Network · Wi-Fi: the switch, the current network as an "on" card, then the others by strength.
-                ControlWifi {
-                    id: wifiView
-                    control: root
-                }
-                // Network · Bluetooth: the switch and Scan, a pairing prompt, then paired devices and nearby ones.
-                ControlBluetooth {
-                    id: bluetoothView
-                    control: root
-                }
-                ControlPower {
-                    id: powerView
-                    control: root
-                }
-                UpdatePage {
-                    visible: ShellState.detail === "update"
-                    Layout.fillWidth: true
-                }
-                Media {
-                    visible: ShellState.detail === "media"
-                    Layout.fillWidth: true
-                    active: visible
-                }
-                FocusView {
-                    id: focusView
-                    visible: ShellState.detail === "focus"
-                    Layout.fillWidth: true
-                }
-                ColumnLayout {
-                    visible: ShellState.detail === "tray"
-                    Layout.fillWidth: true
-                    spacing: Theme.gapS
-                    C.EmptyState {
-                        visible: Services.trayItems.length === 0
-                        Layout.fillWidth: true
-                        Layout.topMargin: Theme.gapXl
-                        glyph: "grid"
-                        title: "No background apps"
-                        description: "App indicators appear here"
-                    }
-                    Repeater {
-                        model: Services.trayItems
+                        spacing: Theme.gapS
+                        // A newer Shale, or what the last update brought: the page behind the arrow lists the changes.
                         C.ListRow {
-                            id: trayRow
-                            required property var modelData
+                            visible: Updates.available || !!Updates.recent
                             Layout.fillWidth: true
-                            image: modelData.icon
-                            text: modelData.tooltipTitle || modelData.title || modelData.id
-                            hint: "Open " + text
-                            onClicked: modelData.onlyMenu ? trayMenuButton.openMenu() : modelData.activate()
-                            trailing: C.Button {
-                                id: trayMenuButton
-                                glyph: "more"
-                                flat: true
-                                hint: "Menu for " + (trayRow.modelData.title || trayRow.modelData.id)
-                                implicitWidth: 32
-                                implicitHeight: 32
-                                selected: trayMenu.shown && trayMenu.item === trayRow.modelData
-                                function openMenu() {
-                                    trayMenu.toggle(trayRow.modelData, trayMenuButton.QsWindow.window, trayMenuButton);
+                            text: Updates.available ? "Update available" : "Updated to " + Updates.installed
+                            subtitle: Updates.available ? Updates.installed + " → " + Updates.latest + " · " + Updates.changes(Updates.count) : "See what changed"
+                            glyph: "update"
+                            positive: true
+                            checkmark: false
+                            hint: "What changed"
+                            onClicked: ShellState.detail = "update"
+                            // What an update brought can be put away here, as Got it does on its page.
+                            trailing: [
+                                C.Button {
+                                    visible: !Updates.available && !!Updates.recent
+                                    glyph: "close"
+                                    flat: true
+                                    hint: "Got it"
+                                    implicitWidth: Theme.controlSmall
+                                    implicitHeight: Theme.controlSmall
+                                    onClicked: Updates.seen()
+                                },
+                                C.Icon { name: "chevron"; color: Theme.textDim; Layout.rightMargin: 4 }
+                            ]
+                        }
+                        // Every tile here is an on/off switch; Wi-Fi and Bluetooth open their page from the arrow.
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 2
+                            rowSpacing: Theme.gapS
+                            columnSpacing: Theme.gapS
+                            Repeater {
+                                model: root.shownTiles
+                                C.QuickTile {
+                                    id: quickTile
+                                    required property string modelData
+                                    required property int index
+                                    readonly property var info: root.tile(modelData)
+                                    // Opening Control, the tiles seat in their rails one after another.
+                                    opacity: seat.shown
+                                    transform: [
+                                        Translate {
+                                            y: quickTile.sunk
+                                        },
+                                        C.Cascade {
+                                            id: seat
+                                            panel: "control"
+                                            order: quickTile.index
+                                            dy: -14
+                                        }
+                                    ]
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    Layout.preferredWidth: 1
+                                    // An odd tile at the end takes the whole row rather than leave half of it empty.
+                                    Layout.columnSpan: quickTile.index === root.shownTiles.length - 1 && quickTile.index % 2 === 0 ? 2 : 1
+                                    Layout.preferredHeight: Math.max(60, Theme.body * 4.2)
+                                    text: info.text
+                                    glyph: info.glyph
+                                    selected: info.selected
+                                    subtitle: info.subtitle
+                                    hint: info.hint
+                                    detailHint: info.detailHint
+                                    enabled: info.enabled
+                                    Accessible.role: info.switch ? Accessible.CheckBox : Accessible.Button
+                                    Accessible.checkable: !!info.switch
+                                    Accessible.checked: !!info.switch && selected
+                                    onClicked: root.activateTile(modelData)
+                                    onDetailRequested: quickTile.info.detail === "airdrop" ? ShellState.open("airdrop") : ShellState.detail = quickTile.info.detail
                                 }
-                                onClicked: openMenu()
+                            }
+                        }
+                        // Volume (with its glow), microphone and brightness; each icon mutes, the arrow opens the mixer.
+                        C.Card {
+                            visible: root.arrangement.sections.levels
+                            Layout.fillWidth: true
+                            implicitHeight: levelRows.implicitHeight + 20
+                            ColumnLayout {
+                                id: levelRows
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                anchors.topMargin: 10
+                                anchors.bottomMargin: 10
+                                spacing: 6
+                                C.SliderRow {
+                                    Layout.fillWidth: true
+                                    title: "Volume"
+                                    showTitle: false
+                                    glow: true
+                                    muteable: true
+                                    muted: Services.muted
+                                    onIconClicked: Services.toggleMute()
+                                    value: Services.volume
+                                    maximum: ShellState.setting("amplification", false) ? 1.5 : 1
+                                    enabled: Services.audioAvailable
+                                    detailHint: "Mixer"
+                                    onDetailRequested: ShellState.detail = "audio"
+                                    onMoved: value => Services.setVolume(value)
+                                }
+                                C.SliderRow {
+                                    Layout.fillWidth: true
+                                    visible: Services.audioAvailable && !!Services.input
+                                    title: "Microphone"
+                                    showTitle: false
+                                    glyph: "mic"
+                                    mutedGlyph: "mic-off"
+                                    alignDetail: true
+                                    muteable: true
+                                    muted: Services.micMuted
+                                    onIconClicked: Services.toggleMicMute()
+                                    value: Services.micVolume
+                                    onMoved: value => Services.setMicVolume(value)
+                                }
+                                C.SliderRow {
+                                    Layout.fillWidth: true
+                                    title: "Brightness"
+                                    showTitle: false
+                                    glyph: "sun"
+                                    alignDetail: true
+                                    // Desktops have no backlight; setting it needs brightnessctl.
+                                    visible: ShellState.brightness >= 0 && Backend.has("brightnessctl", true)
+                                    value: Math.max(0, ShellState.brightness)
+                                    onMoved: value => {
+                                        ShellState.brightness = value;
+                                        brightnessDebounce.restart();
+                                    }
+                                }
+                            }
+                        }
+                        // The real sinks; the chosen one shows live bars. Apps playing now follow it and have their own levels.
+                        C.Card {
+                            visible: root.arrangement.sections.levels && Services.audioAvailable && Services.audioOutputs.length > 0
+                            Layout.fillWidth: true
+                            implicitHeight: outputModule.implicitHeight + 20
+                            ColumnLayout {
+                                id: outputModule
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                anchors.topMargin: 10
+                                anchors.bottomMargin: 10
+                                spacing: 10
+                                ControlModuleHeader {
+                                    title: "Output"
+                                    // With one device there is nothing to choose: its name sits in the note instead.
+                                    note: Services.audioOutputs.length === 1 ? root.outputName(Services.audioOutputs[0]) + " · playing apps follow" : "playing apps follow"
+                                    Layout.minimumHeight: 0
+                                }
+                                GridLayout {
+                                    visible: Services.audioOutputs.length > 1
+                                    Layout.fillWidth: true
+                                    columns: Math.max(1, Math.min(3, Services.audioOutputs.length))
+                                    rowSpacing: 6
+                                    columnSpacing: 6
+                                    Accessible.role: Accessible.Grouping
+                                    Accessible.name: "Sound output"
+                                    Repeater {
+                                        model: Services.audioOutputs
+                                        OutputKey {}
+                                    }
+                                }
+                                Repeater {
+                                    model: Services.audioStreams
+                                    AppLevel {}
+                                }
+                            }
+                        }
+                        // A focus session: popups held, a ring in the bar, then one digest of what came in.
+                        C.Card {
+                            visible: root.arrangement.sections.focus
+                            Layout.fillWidth: true
+                            implicitHeight: focusModule.implicitHeight + 20
+                            // Title and state on the left, the lengths on the right, in one line.
+                            RowLayout {
+                                id: focusModule
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                anchors.topMargin: 10
+                                anchors.bottomMargin: 10
+                                spacing: Theme.gapS
+                                // The name and state open the Focus page: its ring, Pause, and what came in.
+                                C.Button {
+                                    id: focusOpen
+                                    flat: true
+                                    hint: "Focus page"
+                                    Accessible.name: "Focus, " + focusState.text
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: -6
+                                    implicitHeight: 40
+                                    leftPadding: 6
+                                    rightPadding: 6
+                                    onClicked: ShellState.detail = "focus"
+                                    contentItem: RowLayout {
+                                        spacing: 6
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 0
+                                            C.Label {
+                                                text: "Focus"
+                                                font.weight: Font.DemiBold
+                                                Layout.fillWidth: true
+                                            }
+                                            C.Label {
+                                                id: focusState
+                                                text: Focus.paused ? "paused · " + Focus.minutesText(Focus.remainingSeconds) + " left" : Focus.active ? Focus.minutesText(Focus.remainingSeconds) + " left · held" : "not running"
+                                                color: Theme.textDim
+                                                font.pixelSize: Theme.small
+                                                Layout.fillWidth: true
+                                            }
+                                        }
+                                        C.Icon {
+                                            name: "chevron"
+                                            size: 14
+                                            color: focusOpen.hovered || focusOpen.visualFocus ? Theme.textSecondary : Theme.textDim
+                                        }
+                                    }
+                                }
+                                ControlSmallKey {
+                                    visible: Focus.active
+                                    text: "+5"
+                                    hint: "Five more minutes"
+                                    onClicked: Focus.extend(5)
+                                }
+                                C.Segmented {
+                                    fill: false
+                                    trackColor: Theme.well
+                                    segmentHeight: 32
+                                    model: [{key: 0, text: "Off", hint: "No focus session"}, {key: 25, text: "25", hint: "Focus for 25 minutes"},
+                                            {key: 50, text: "50", hint: "Focus for 50 minutes"}, {key: 90, text: "90", hint: "Focus for 90 minutes"}]
+                                    current: Focus.active ? Focus.lastMinutes : 0
+                                    onActivated: key => key === 0 ? Focus.end(true) : Focus.start(key)
+                                }
+                            }
+                        }
+                        C.ListRow {
+                            visible: root.arrangement.sections.media
+                            Layout.fillWidth: true
+                            text: Services.player ? (Services.player.trackTitle || "Now playing") : "Nothing playing"
+                            subtitle: Services.player ? (Services.player.trackArtist || Services.player.identity) : "Player"
+                            glyph: "music"
+                            hint: "Player"
+                            onClicked: ShellState.detail = "media"
+                            trailing: C.Button {
+                                implicitWidth: 36
+                                implicitHeight: 36
+                                glyph: Services.player && Services.player.isPlaying ? "pause" : "play"
+                                hint: Services.player && Services.player.isPlaying ? "Pause" : "Play"
+                                accent: true
+                                enabled: !!Services.player && Services.player.canTogglePlaying
+                                onClicked: Services.player.togglePlaying()
                             }
                         }
                     }
+                    // The mixer: channel strips for the output, each app and the microphone (scrolling sideways when
+                    // there are many), then the equalizer.
+                    ControlSound {
+                        id: soundView
+                        control: root
+                    }
+                    // Network · Wi-Fi: the switch, the current network as an "on" card, then the others by strength.
+                    ControlWifi {
+                        id: wifiView
+                        control: root
+                    }
+                    // Network · Bluetooth: the switch and Scan, a pairing prompt, then paired devices and nearby ones.
+                    ControlBluetooth {
+                        id: bluetoothView
+                        control: root
+                    }
+                    ControlPower {
+                        id: powerView
+                        control: root
+                    }
+                    UpdatePage {
+                        visible: ShellState.detail === "update"
+                        Layout.fillWidth: true
+                    }
+                    Media {
+                        visible: ShellState.detail === "media"
+                        Layout.fillWidth: true
+                        active: visible
+                    }
+                    FocusView {
+                        id: focusView
+                        visible: ShellState.detail === "focus"
+                        Layout.fillWidth: true
+                    }
+                    ColumnLayout {
+                        visible: ShellState.detail === "tray"
+                        Layout.fillWidth: true
+                        spacing: Theme.gapS
+                        C.EmptyState {
+                            visible: Services.trayItems.length === 0
+                            Layout.fillWidth: true
+                            Layout.topMargin: Theme.gapXl
+                            glyph: "grid"
+                            title: "No background apps"
+                            description: "App indicators appear here"
+                        }
+                        Repeater {
+                            model: Services.trayItems
+                            C.ListRow {
+                                id: trayRow
+                                required property var modelData
+                                Layout.fillWidth: true
+                                image: modelData.icon
+                                text: modelData.tooltipTitle || modelData.title || modelData.id
+                                hint: "Open " + text
+                                onClicked: modelData.onlyMenu ? trayMenuButton.openMenu() : modelData.activate()
+                                trailing: C.Button {
+                                    id: trayMenuButton
+                                    glyph: "more"
+                                    flat: true
+                                    hint: "Menu for " + (trayRow.modelData.title || trayRow.modelData.id)
+                                    implicitWidth: 32
+                                    implicitHeight: 32
+                                    selected: trayMenu.shown && trayMenu.item === trayRow.modelData
+                                    function openMenu() {
+                                        trayMenu.toggle(trayRow.modelData, trayMenuButton.QsWindow.window, trayMenuButton);
+                                    }
+                                    onClicked: openMenu()
+                                }
+                            }
+                        }
+                    }
+                    Item {
+                        Layout.preferredHeight: 4
+                    }
                 }
-                Item {
-                    Layout.preferredHeight: 4
-                }
+            }
+            C.EdgeFade {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                flickable: controlScroll.contentItem
             }
         }
         // The power row, in the order Settings → Control center gives its buttons: Capture, Lock, and the session
