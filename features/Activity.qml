@@ -132,18 +132,28 @@ FocusScope {
         const index = dayRanking.indexOf(app);
         return Theme.mix(Theme.textSecondary, Theme.key, Math.min(0.75, 0.1 + Math.max(0, index) * 0.12));
     }
+    // The desktop entry behind a window class: by file name, name, the class it declares, or the program it runs,
+    // then Quickshell's own guess (as the bar's window title does).
     function appEntry(app) {
         const key = app.toLowerCase().replace(/\.desktop$/, "");
-        return DesktopEntries.applications.values.find(entry => {
+        const found = DesktopEntries.applications.values.find(entry => {
             const id = (entry.id || "").toLowerCase().replace(/\.desktop$/, "");
-            return id === key || id.split(".").pop() === key || (entry.name || "").toLowerCase() === key;
-        }) || null;
+            const program = entry.command && entry.command.length ? String(entry.command[0]).split("/").pop().toLowerCase() : "";
+            return id === key || id.split(".").pop() === key || (entry.name || "").toLowerCase() === key
+                || (entry.startupClass || "").toLowerCase() === key || program === key;
+        });
+        return found || (DesktopEntries.heuristicLookup ? DesktopEntries.heuristicLookup(app) : null);
     }
+    // A class with no entry is tidied into a name: reverse-domain parts and a Windows ".exe" dropped ("game.exe" is
+    // Game, not Exe). One that is only digits says so rather than show a bare number.
     function appLabel(app) {
         if (!app) return "No window";
         const entry = appEntry(app);
         if (entry) return entry.name;
-        return app.split(".").pop().replace(/[-_]/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
+        const base = app.replace(/\.exe$/i, "").split(".").pop();
+        if (base === "" || /^\d+$/.test(base))
+            return "Unnamed app (" + app + ")";
+        return base.replace(/[-_]/g, " ").replace(/\b\w/g, letter => letter.toUpperCase());
     }
     // Days an arrow key moves in a calendar grid: `across` for Left and Right, `down` for Up and Down.
     function arrowDays(key, across, down) {
@@ -601,8 +611,8 @@ FocusScope {
                                 radius: Theme.radiusModule
                                 inset: 13
                                 valueSize: 24
-                                noteSize: 12
-                                noteColor: modelData.up ? Theme.accent : Theme.textDim
+                                noteSize: Theme.small
+                                noteColor: modelData.up ? Theme.textSecondary : Theme.textDim
                                 label: modelData.label
                                 value: modelData.value
                                 note: modelData.note
@@ -821,7 +831,7 @@ FocusScope {
                                         labelSize: Theme.small
                                         implicitHeight: 22
                                         padding: 6
-                                        foreground: Theme.accentText
+                                        foreground: hovered || visualFocus ? Theme.text : Theme.textSecondary
                                         onClicked: { root.appsRange = "week"; root.setDate(root.today()); root.mode = "apps"; }
                                     }
                                 }
@@ -1308,10 +1318,10 @@ FocusScope {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 8
-                            C.Stat { label: "All time"; value: root.formatTime(root.appData.total); note: root.formatTime(root.appData.watching) + " watching"; valueSize: 20; noteSize: 12; noteColor: Theme.textDim }
-                            C.Stat { label: "Last 30 days"; value: root.formatTime((root.appData.days || []).reduce((sum, entry) => sum + entry.total, 0)); note: (root.appData.days || []).filter(entry => entry.total >= 60).length + " days used"; valueSize: 20; noteSize: 12; noteColor: Theme.textDim }
-                            C.Stat { label: "Per day used"; value: root.formatTime(root.appData.averagePerDay); note: root.appData.daysUsed + " days in all"; valueSize: 20; noteSize: 12; noteColor: Theme.textDim }
-                            C.Stat { label: "First seen"; value: root.appData.firstDay ? Qt.formatDate(new Date(root.appData.firstDay + "T12:00:00"), "d MMM") : "–"; note: root.appData.firstDay ? Qt.formatDate(new Date(root.appData.firstDay + "T12:00:00"), "yyyy") : " "; valueSize: 20; noteSize: 12; noteColor: Theme.textDim }
+                            C.Stat { label: "All time"; value: root.formatTime(root.appData.total); note: root.formatTime(root.appData.watching) + " watching"; valueSize: Theme.heading; noteSize: Theme.small; noteColor: Theme.textDim }
+                            C.Stat { label: "Last 30 days"; value: root.formatTime((root.appData.days || []).reduce((sum, entry) => sum + entry.total, 0)); note: (root.appData.days || []).filter(entry => entry.total >= 60).length + " days used"; valueSize: Theme.heading; noteSize: Theme.small; noteColor: Theme.textDim }
+                            C.Stat { label: "Per day used"; value: root.formatTime(root.appData.averagePerDay); note: root.appData.daysUsed + " days in all"; valueSize: Theme.heading; noteSize: Theme.small; noteColor: Theme.textDim }
+                            C.Stat { label: "First seen"; value: root.appData.firstDay ? Qt.formatDate(new Date(root.appData.firstDay + "T12:00:00"), "d MMM") : "–"; note: root.appData.firstDay ? Qt.formatDate(new Date(root.appData.firstDay + "T12:00:00"), "yyyy") : " "; valueSize: Theme.heading; noteSize: Theme.small; noteColor: Theme.textDim }
                         }
                         RowLayout {
                             Layout.fillWidth: true

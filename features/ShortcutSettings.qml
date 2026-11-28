@@ -175,7 +175,7 @@ ColumnLayout {
                         C.KeyHint {
                             required property string modelData
                             text: modelData
-                            textSize: 12
+                            textSize: Theme.small
                             width: Math.max(24, implicitWidth)
                             height: 24
                             color: shortcut.active ? Theme.raisedOnKey : Theme.key
