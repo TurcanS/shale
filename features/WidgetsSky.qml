@@ -17,8 +17,10 @@ WidgetsCard {
     readonly property bool hasLocation: !!location && !!location.name
     readonly property var weather: Weather.forecast
     readonly property var current: weather && weather.current ? weather.current : null
-    readonly property var sun: hasLocation ? Sky.sunTimes(now, location.latitude, location.longitude) : null
-    readonly property var sky: Sky.sky(now.getTime(), sun, location)
+    // The city's clock against this computer's; the sun's times show on the city's own clock.
+    readonly property real zoneShift: Sky.zoneShift(now.getTime(), weather && typeof weather.utcOffset === "number" ? weather.utcOffset : null)
+    readonly property var sun: hasLocation ? Sky.sunTimes(new Date(now.getTime() + zoneShift), location.latitude, location.longitude) : null
+    readonly property var sky: Sky.sky(now.getTime(), sun, location, zoneShift)
     panel: "calendar"
     padding: 18
     function degrees(value) {
@@ -160,7 +162,7 @@ WidgetsCard {
             Layout.fillWidth: true
             spacing: Theme.gapS
             C.Label {
-                text: root.sun && root.sun.rise ? Qt.formatDateTime(new Date(root.sun.rise), ShellState.timeFormat) : ""
+                text: root.sun && root.sun.rise ? Qt.formatDateTime(new Date(root.sun.rise + root.zoneShift), ShellState.timeFormat) : ""
                 color: Theme.textDim
                 font.pixelSize: 11
                 font.features: ({"tnum": 1})
@@ -176,7 +178,7 @@ WidgetsCard {
                 Layout.preferredWidth: 2
             }
             C.Label {
-                text: root.sun && root.sun.set ? Qt.formatDateTime(new Date(root.sun.set), ShellState.timeFormat) : ""
+                text: root.sun && root.sun.set ? Qt.formatDateTime(new Date(root.sun.set + root.zoneShift), ShellState.timeFormat) : ""
                 color: Theme.textDim
                 font.pixelSize: 11
                 font.features: ({"tnum": 1})

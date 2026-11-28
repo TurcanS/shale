@@ -1,6 +1,12 @@
 .pragma library
 // The sun over a place for Clock and sky and the desktop Sky card: today's sunrise and sunset, and how far along
-// its arc the sun is. Worked out from the place's position, with no request, in this computer's time.
+// its arc the sun is. Worked out from the place's position, with no request. Times are real instants; zoneShift
+// moves one onto the place's own clock for showing it, so a far-away city's sunrise doesn't read as 23:27.
+
+// How far the place's clock runs ahead of this computer's at `ms`, in ms; 0 when its UTC offset (seconds) is unknown.
+function zoneShift(ms, utcOffset) {
+    return typeof utcOffset === "number" ? utcOffset * 1000 + new Date(ms).getTimezoneOffset() * 60000 : 0;
+}
 
 // The sunrise equation (NOAA's simplified form, about a minute off): times in ms, or polar "day" / "night".
 function sunTimes(date, latitude, longitude) {
@@ -28,7 +34,8 @@ function span(ms) {
 }
 
 // How far the sun is along today's arc (0 … 1), whether it is up, and the line under the arc, at `now` (ms).
-function sky(now, sun, place) {
+// `shift` is the place's zoneShift, so tomorrow is the place's tomorrow.
+function sky(now, sun, place, shift) {
     if (!sun)
         return {done: 0, up: false, status: ""};
     if (sun.polar)
@@ -37,6 +44,6 @@ function sky(now, sun, place) {
         return {done: 0, up: false, status: "Rises in " + span(sun.rise - now)};
     if (now <= sun.set)
         return {done: (now - sun.rise) / (sun.set - sun.rise), up: true, status: "Sets in " + span(sun.set - now)};
-    const next = sunTimes(new Date(now + 86400000), place.latitude, place.longitude);
+    const next = sunTimes(new Date(now + (shift || 0) + 86400000), place.latitude, place.longitude);
     return {done: 1, up: false, status: next.rise ? "Rises in " + span(next.rise - now) : ""};
 }

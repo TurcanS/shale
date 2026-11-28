@@ -130,6 +130,8 @@ def parse(data):
         day_label, day_icon = _code(code)
         days.append({'date': str(date), 'label': day_label, 'icon': day_icon, 'high': _round(high), 'low': _round(low), 'rain': _round(rain)})
     today = list(zip(*columns))[:1]
+    # The city's UTC offset in seconds (the request asks for its own time zone), so the sun's times read on its clock.
+    offset = data.get('utc_offset_seconds')
     return {
         'current': {'temperature': _round(current.get('temperature_2m')), 'feelsLike': _round(current.get('apparent_temperature')),
                     'label': label, 'icon': icon,
@@ -138,6 +140,7 @@ def parse(data):
                     'humidity': _round(current.get('relative_humidity_2m')),
                     'high': _round(today[0][2]) if today else None, 'low': _round(today[0][3]) if today else None},
         'days': days,
+        'utcOffset': offset if type(offset) is int and abs(offset) <= 18 * 3600 else None,
     }
 
 def forecast(location, units, cache, refresh=False, fetch=_json, now=time.time):
@@ -147,8 +150,8 @@ def forecast(location, units, cache, refresh=False, fetch=_json, now=time.time):
         raise ValueError('Choose a city first.')
     if units not in UNITS:
         raise ValueError('Choose metric or imperial units.')
-    # "w": a copy saved before the forecast carried wind is fetched again.
-    key = f"{location['latitude']:.4f},{location['longitude']:.4f},{units},w"
+    # "wz": a copy saved before the forecast carried wind and the city's UTC offset is fetched again.
+    key = f"{location['latitude']:.4f},{location['longitude']:.4f},{units},wz"
     try:
         saved = json.loads(Path(cache).read_text())
         if not isinstance(saved, dict) or saved.get('key') != key or not isinstance(saved.get('weather'), dict) or type(saved.get('fetched')) not in (int, float):

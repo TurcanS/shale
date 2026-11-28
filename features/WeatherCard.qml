@@ -34,12 +34,19 @@ Rectangle {
     color: Theme.module
     implicitHeight: body.implicitHeight + 24
     readonly property var place: preview ? preview.location || null : hasLocation ? location : null
-    // Today's sunrise and sunset worked out from the city's position (no extra request), in this computer's time.
-    readonly property var sun: place ? Sky.sunTimes(new Date(clock.stamp), place.latitude, place.longitude) : null
-    // Whether the city keeps another clock: its solar noon falls more than three hours from midday on this one (a
-    // zone's own noon is within about two). The forecast carries no time zone, so the times are labelled instead.
+    // The city's UTC offset from the forecast (seconds), and how far its clock runs ahead of this one (ms).
+    readonly property var utcOffset: weather && typeof weather.utcOffset === "number" ? weather.utcOffset : null
+    readonly property real zoneShift: Sky.zoneShift(clock.stamp, utcOffset)
+    // Today's sunrise and sunset (the city's today) worked out from its position, with no extra request.
+    readonly property var sun: place ? Sky.sunTimes(new Date(clock.stamp + zoneShift), place.latitude, place.longitude) : null
+    // A sun time on the city's own clock.
+    function sunClock(ms) {
+        return Qt.formatDateTime(new Date(ms + zoneShift), ShellState.timeFormat);
+    }
+    // Without an offset (a forecast saved before it was sent) the times are on this computer's clock: say so when the
+    // city's solar noon falls more than three hours from midday on it (a zone's own noon is within about two).
     readonly property bool otherClock: {
-        if (!sun || !sun.rise || !sun.set)
+        if (utcOffset !== null || !sun || !sun.rise || !sun.set)
             return false;
         const noon = new Date((sun.rise + sun.set) / 2);
         const hours = noon.getHours() + noon.getMinutes() / 60;
@@ -116,7 +123,7 @@ Rectangle {
         return minutes < 1 ? "just now" : minutes < 60 ? minutes + " min ago" : Math.round(minutes / 60) + " h ago";
     }
     // How far the sun is along today's arc (0 … 1), whether it is up, and the line under the arc.
-    readonly property var sky: Sky.sky(clock.stamp, sun, place)
+    readonly property var sky: Sky.sky(clock.stamp, sun, place, zoneShift)
     function dayName(date) {
         const parts = String(date).split("-").map(Number);
         return Qt.locale().dayName(new Date(parts[0], parts[1] - 1, parts[2]).getDay(), Locale.ShortFormat);
@@ -464,7 +471,7 @@ Rectangle {
             Layout.fillWidth: true
             spacing: Theme.gapS
             C.Label {
-                text: root.sun && root.sun.rise ? "Sunrise " + Qt.formatDateTime(new Date(root.sun.rise), ShellState.timeFormat) : ""
+                text: root.sun && root.sun.rise ? "Sunrise " + root.sunClock(root.sun.rise) : ""
                 color: Theme.textDim
                 font.pixelSize: Theme.small
                 font.features: ({"tnum": 1})
@@ -480,7 +487,7 @@ Rectangle {
                 Layout.preferredWidth: 1
             }
             C.Label {
-                text: root.sun && root.sun.set ? "Sunset " + Qt.formatDateTime(new Date(root.sun.set), ShellState.timeFormat) : ""
+                text: root.sun && root.sun.set ? "Sunset " + root.sunClock(root.sun.set) : ""
                 color: Theme.textDim
                 font.pixelSize: Theme.small
                 font.features: ({"tnum": 1})
@@ -489,10 +496,11 @@ Rectangle {
                 Layout.preferredWidth: 1
             }
         }
-        // A far-away city's sunrise at 23:27 reads as a mistake unless it says whose clock that is.
+        // Sun times on another clock than the bar's say whose: the city's own, or (without an offset) this computer's.
         C.Label {
-            visible: arc.visible && root.otherClock
-            text: "Sun times on your clock, not " + (root.place ? root.place.name : "the city") + "'s"
+            visible: arc.visible && (root.otherClock || Math.abs(root.zoneShift) >= 60000)
+            text: root.otherClock ? "Sun times on your clock, not " + (root.place ? root.place.name : "the city") + "'s"
+                                  : "Sun times in " + (root.place ? root.place.name : "the city") + "'s own time"
             color: Theme.textDim
             font.pixelSize: Theme.caption
             horizontalAlignment: Text.AlignHCenter
