@@ -298,21 +298,21 @@ FocusScope {
                         onClicked: root.copy(Qt.formatDateTime(new Date(), ShellState.timeFormat), "Time copied")
                     }
                 }
+                // Facts about the day, not an event: a calendar tile rather than an event's accent bar and start time,
+                // which made the current time read as a meeting.
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10
                     Rectangle {
-                        Layout.preferredWidth: 3
-                        Layout.fillHeight: true
-                        radius: 2
-                        color: root.pickedToday ? Theme.accent : Theme.textDim
-                    }
-                    C.Label {
-                        text: root.pickedToday ? Qt.formatDateTime(root.today, ShellState.timeFormat) : Qt.formatDateTime(root.picked, "ddd")
-                        color: Theme.textSecondary
-                        font.pixelSize: Theme.label
-                        font.features: ({"tnum": 1})
-                        Layout.preferredWidth: 44
+                        Layout.preferredWidth: 32
+                        Layout.preferredHeight: 32
+                        radius: 8
+                        color: Theme.keyTile
+                        C.Icon {
+                            anchors.centerIn: parent
+                            name: "calendar"
+                            color: Theme.textSecondary
+                        }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true

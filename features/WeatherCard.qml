@@ -36,6 +36,15 @@ Rectangle {
     readonly property var place: preview ? preview.location || null : hasLocation ? location : null
     // Today's sunrise and sunset worked out from the city's position (no extra request), in this computer's time.
     readonly property var sun: place ? Sky.sunTimes(new Date(clock.stamp), place.latitude, place.longitude) : null
+    // Whether the city keeps another clock: its solar noon falls more than three hours from midday on this one (a
+    // zone's own noon is within about two). The forecast carries no time zone, so the times are labelled instead.
+    readonly property bool otherClock: {
+        if (!sun || !sun.rise || !sun.set)
+            return false;
+        const noon = new Date((sun.rise + sun.set) / 2);
+        const hours = noon.getHours() + noon.getMinutes() / 60;
+        return Math.abs(hours - 12.5) > 3;
+    }
 
     function refresh(force) {
         if (preview || !hasLocation || !Backend.ready)
@@ -479,6 +488,15 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
             }
+        }
+        // A far-away city's sunrise at 23:27 reads as a mistake unless it says whose clock that is.
+        C.Label {
+            visible: arc.visible && root.otherClock
+            text: "Sun times on your clock, not " + (root.place ? root.place.name : "the city") + "'s"
+            color: Theme.textDim
+            font.pixelSize: Theme.caption
+            horizontalAlignment: Text.AlignHCenter
+            Layout.fillWidth: true
         }
 
         C.Label {
