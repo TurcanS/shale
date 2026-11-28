@@ -157,7 +157,7 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         implicitHeight: 48
-        radius: Theme.radiusCard + 2
+        radius: Theme.radiusTile
         border.width: 1
         border.color: Theme.separator
         clip: true

@@ -113,7 +113,7 @@ FocusScope {
         leftPadding: 8
         rightPadding: 8
         bottomPadding: 10
-        cornerRadius: Theme.radiusCard + 2
+        cornerRadius: Theme.radiusTile
         readonly property bool spotlit: hovered || visualFocus
         onSpotlitChanged: if (spotlit)
             root.spotlight = text + " · " + note;
@@ -212,7 +212,7 @@ FocusScope {
                 armed: root.ready
                 onConfirmed: root.endSession("shutdown")
                 background: Rectangle {
-                    radius: Theme.radiusCard + 2
+                    radius: Theme.radiusTile
                     color: powerOff.hovered || powerOff.visualFocus || powerOff.down ? Theme.tint(Theme.danger, 0.11) : Theme.dangerWash
                     border.width: 1
                     border.color: Theme.tint(Theme.danger, 0.4)

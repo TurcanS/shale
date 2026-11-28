@@ -7,7 +7,7 @@ Card {
     id: root
     default property alias rows: column.data
     color: Theme.group
-    radius: Theme.radiusCard + 2
+    radius: Theme.radiusTile
     Layout.fillWidth: true
     implicitHeight: column.implicitHeight
     ColumnLayout {

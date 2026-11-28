@@ -393,7 +393,7 @@ FocusScope {
                                     anchors.rightMargin: 4
                                     anchors.bottomMargin: 2
                                     text: Qt.formatTime(shots.get(shot.index, "fileModified"), ShellState.timeFormat)
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                     style: Text.Raised
                                     styleColor: "#000000"
                                 }

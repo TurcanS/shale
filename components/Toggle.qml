@@ -24,7 +24,7 @@ Button {
     scale: down && !Theme.reduced ? Theme.rowPressScale : 1
     pressDepth: 0
     background: Rectangle {
-        radius: root.flat ? Theme.radiusCard + 2 : Theme.radiusCard
+        radius: root.flat ? Theme.radiusTile : Theme.radiusCard
         color: root.flat ? (root.hovered || root.visualFocus || root.down ? Theme.rowWash(root.down) : "transparent")
              : root.hovered || root.visualFocus || root.down ? Theme.mix(Theme.module, Theme.text, 0.05) : Theme.module
         Behavior on color { ColorAnimation { duration: Theme.fast } }

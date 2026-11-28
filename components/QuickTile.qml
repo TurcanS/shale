@@ -16,7 +16,7 @@ Button {
     // Hovering the chevron segment must not also light up the body it doesn't act on.
     readonly property bool bodyActive: root.down || root.visualFocus || (root.hovered && !(split && detailButton.hovered))
     implicitHeight: Math.max(60, tileContent.implicitHeight + topPadding + bottomPadding)
-    cornerRadius: Theme.radiusCard + 2
+    cornerRadius: Theme.radiusTile
     padding: Theme.gapM
     topPadding: Theme.gapS
     bottomPadding: Theme.gapS

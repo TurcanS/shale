@@ -49,6 +49,8 @@ QtObject {
     readonly property int radiusCard: 12
     readonly property int radiusKey: 10
     readonly property int radiusSegment: 7
+    // Quick tiles, setting groups and other large rounded keys.
+    readonly property int radiusTile: 14
     readonly property int casePadding: 14
     readonly property int modulePadding: 12
     // The case's drop shadow under its hairline edge.
@@ -65,6 +67,10 @@ QtObject {
     readonly property int icon: 16
     readonly property int iconLarge: 20
     readonly property real disabledOpacity: 0.45
+    // The keyboard focus ring, drawn the same everywhere: by Button and by FocusRing for everything else.
+    readonly property int focusWidth: 2
+    readonly property color focusColor: text
+    readonly property real focusOpacity: 0.85
     // How large panels are drawn (Settings → Appearance → Panel size); PanelHost scales each panel by it.
     readonly property real panelScale: ShellState.setting("panelSize", 85) / 100
     property color accent: ShellState.setting("accentColor", defaultAccent)

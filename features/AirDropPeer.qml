@@ -110,7 +110,7 @@ AbstractButton {
         NumberAnimation { target: root; property: "nudge"; to: 0; duration: 50 }
     }
     background: Rectangle {
-        radius: Theme.radiusCard + 2
+        radius: Theme.radiusTile
         color: root.down ? Theme.rowWash(true) : root.hovered || root.visualFocus ? Theme.rowWash(false) : "transparent"
         Behavior on color {
             ColorAnimation {

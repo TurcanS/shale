@@ -3,7 +3,7 @@ import "../core"
 import "." as C
 
 // A small key beside a setting's name, shown only while the setting differs from how Shale comes: it puts that one
-// setting back, with Undo in the message. The dot it draws also marks the row as changed at a glance.
+// setting back, with Undo in the message. The key itself also marks the row as changed at a glance.
 C.Button {
     id: root
     property string key: ""
@@ -15,7 +15,7 @@ C.Button {
     implicitWidth: 22
     implicitHeight: 22
     cornerRadius: 6
-    foreground: hovered || visualFocus ? Theme.text : Theme.accentText
+    foreground: hovered || visualFocus ? Theme.text : Theme.textSecondary
     hint: "Back to how Shale comes"
     Accessible.name: "Reset " + (name || key)
     onClicked: ShellState.resetSettings([key], () => ShellState.message((name || "Setting") + " reset", "success", {label: "Undo", run: () => ShellState.restoreSettings()}))

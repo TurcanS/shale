@@ -230,7 +230,7 @@ ColumnLayout {
                 visible: screen.display.pending > 0 || screen.changed || screen.display.saved
                 Layout.fillWidth: true
                 implicitHeight: actions.implicitHeight + 16
-                radius: Theme.radiusCard + 2
+                radius: Theme.radiusTile
                 color: screen.display.pending > 0 ? Theme.accentSoft : "transparent"
                 border.width: screen.display.pending > 0 ? 1 : 0
                 border.color: Theme.accentLine

@@ -336,7 +336,7 @@ Rectangle {
                             text: root.frequencies[band.index]
                             color: slider.pressed ? Theme.text : Theme.textDim
                             font.family: Theme.mono
-                            font.pixelSize: 9
+                            font.pixelSize: Theme.caption
                         }
                     }
                 }

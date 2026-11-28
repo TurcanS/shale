@@ -76,7 +76,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: root.dragging
-        radius: Theme.radiusCard + 2
+        radius: Theme.radiusTile
         color: Theme.keySelected
         border.width: 1
         border.color: Theme.edge

@@ -101,7 +101,7 @@ Rectangle {
                 padding: root.segmentHeight > 30 ? 12 : 10
                 labelSize: root.segmentHeight > 36 ? Theme.label : Theme.small
                 // White on the chosen option, quiet on the others until hovered.
-                foreground: !enabled ? Theme.textFaint : selected ? "#ffffff" : hovered || visualFocus ? Theme.text : Theme.textMuted
+                foreground: !enabled ? Theme.textFaint : selected ? Theme.text : hovered || visualFocus ? Theme.text : Theme.textMuted
                 glyphColor: foreground
                 Layout.fillWidth: root.fill
                 Layout.preferredWidth: root.fill && !root.proportional ? root.widest : implicitWidth

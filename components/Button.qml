@@ -147,9 +147,9 @@ AbstractButton {
         visible: root.visualFocus
         color: "transparent"
         radius: root.background && root.background.radius !== undefined ? root.background.radius : root.cornerRadius
-        border.width: 2
-        border.color: root.accent ? Theme.accentInk : Theme.text
-        opacity: 0.85
+        border.width: Theme.focusWidth
+        border.color: root.accent ? Theme.accentInk : Theme.focusColor
+        opacity: Theme.focusOpacity
     }
     contentItem: Item {
         // Summed from the parts rather than read from the layout, which only measures again on its next polish.

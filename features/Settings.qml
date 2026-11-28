@@ -622,7 +622,7 @@ FocusScope {
                     Rectangle {
                         id: flash
                         opacity: 0
-                        radius: Theme.radiusCard + 2
+                        radius: Theme.radiusTile
                         color: Theme.accentSoft
                         border.width: 1
                         border.color: Theme.accentLine

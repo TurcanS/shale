@@ -13,7 +13,7 @@ ColumnLayout {
         glyph: root.glyph
         glyphColor: Theme.textDim
         color: Theme.module
-        radius: Theme.radiusCard + 2
+        radius: Theme.radiusTile
         Layout.alignment: Qt.AlignHCenter
     }
     Label {

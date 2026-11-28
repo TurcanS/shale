@@ -10,7 +10,7 @@ Rectangle {
     z: 10
     radius: Math.min(width, height) / 2
     color: "transparent"
-    border.width: 2
-    border.color: Theme.text
-    opacity: 0.85
+    border.width: Theme.focusWidth
+    border.color: Theme.focusColor
+    opacity: Theme.focusOpacity
 }

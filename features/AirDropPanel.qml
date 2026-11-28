@@ -182,7 +182,7 @@ FocusScope {
             visible: AirDrop.available && !root.browsing && !!AirDrop.error
             Layout.fillWidth: true
             implicitHeight: problemRow.implicitHeight + 24
-            radius: Theme.radiusCard + 2
+            radius: Theme.radiusTile
             color: Theme.dangerWash
             border.width: 1
             border.color: Theme.dangerLine
@@ -268,7 +268,7 @@ FocusScope {
             visible: AirDrop.available && !root.browsing
             Layout.fillWidth: true
             implicitHeight: 60
-            radius: Theme.radiusCard + 2
+            radius: Theme.radiusTile
             color: root.shownMode === "off" ? Theme.moduleAlt : Theme.raised
             border.width: 1
             border.color: root.shownMode === "off" ? Theme.hairline : "transparent"
