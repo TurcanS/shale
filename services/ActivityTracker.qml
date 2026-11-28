@@ -8,13 +8,16 @@ QtObject {
     readonly property int idleTimeout: 120
     // Opt-in: nothing is sampled until Activity is turned on.
     readonly property bool enabled: ShellState.setting("activityTracking", "ask") === "on"
-    onEnabledChanged: snapshot()
+    onEnabledChanged: snapshot(true)
     property var lastSnapshot: ({})
+    // What was last sent, so a title change (which also changes the window list) records nothing new.
+    property string lastSent: ""
     // The shell's own inhibitor (lid awake, presentation) says nothing about whether you are watching.
     readonly property bool ownInhibitor: ShellState.lidAwake || (ShellState.presentation && !ShellState.locked)
     readonly property bool inhibited: idle.isIdle && !respecting.isIdle && !ownInhibitor
     readonly property bool fullscreenMedia: S.Services.fullscreen && S.Services.players.some(player => player.isPlaying)
-    function snapshot() {
+    // `always` sends even an unchanged snapshot: the heartbeat extends the time, and a restarted helper needs one.
+    function snapshot(always) {
         if (!Backend.ready || !enabled) return;
         const windows = S.Services.windows.map(window => {
             const ipc = window.lastIpcObject || {};
@@ -24,7 +27,7 @@ QtObject {
             };
         }).filter(window => window.id && window.app);
         const active = S.Services.activeWindow;
-        lastSnapshot = {
+        const next = {
             unlocked: !ShellState.locked,
             idle: idle.isIdle,
             idleTimeout: idleTimeout,
@@ -33,6 +36,10 @@ QtObject {
             windows: windows,
             focused: active ? active.address : ""
         };
+        const key = JSON.stringify(next);
+        if (!always && key === lastSent) return;
+        lastSent = key;
+        lastSnapshot = next;
         Backend.request("activity.update", lastSnapshot, () => {});
     }
     // Raw input idleness: no input for two minutes, whatever is playing.
@@ -63,7 +70,7 @@ QtObject {
         interval: 30000
         repeat: true
         running: root.enabled
-        onTriggered: root.snapshot()
+        onTriggered: root.snapshot(true)
     }
     property Connections windows: Connections {
         target: S.Services
@@ -73,13 +80,13 @@ QtObject {
     property Connections session: Connections {
         target: ShellState
         function onLockedChanged() { root.snapshot(); }
-        function onActivitySnapshotRequested() { root.snapshot(); }
+        function onActivitySnapshotRequested() { root.snapshot(true); }
         // Turning tracking on starts once the helper has saved the choice; until then it records nothing.
-        function onSettingsSaved() { root.snapshot(); }
+        function onSettingsSaved() { root.snapshot(true); }
     }
     property Connections helper: Connections {
         target: Backend
-        function onReadyChanged() { if (Backend.ready) root.snapshot(); }
+        function onReadyChanged() { if (Backend.ready) root.snapshot(true); }
     }
-    Component.onCompleted: snapshot()
+    Component.onCompleted: snapshot(true)
 }

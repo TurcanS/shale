@@ -161,6 +161,10 @@ class ActivityStore:
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.db = sqlite3.connect(self.path)
         os.chmod(self.path, 0o600)
+        # Each snapshot is a small write: a write-ahead log appends it instead of journalling and syncing whole pages.
+        # A crash can lose the last few seconds of history, never the file.
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.execute("PRAGMA synchronous=NORMAL")
         self.wall = wall
         self.monotonic = monotonic
         tables = {row[0] for row in self.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
