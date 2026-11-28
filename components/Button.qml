@@ -11,7 +11,7 @@ AbstractButton {
     id: root
     property string glyph: ""
     property string hint: ""
-    // A Tooltip that shows `hint` while the pointer rests here; for icon-only controls outside panels.
+    // A Tooltip that shows `hint` on hover; left null, icon-only keys inside a panel use the panel's.
     property var tooltip: null
     property bool selected: false
     property bool danger: false
@@ -49,8 +49,29 @@ AbstractButton {
             event.accepted = true;
         }
     }
-    onHoveredChanged: if (tooltip) hovered ? tooltip.show(root) : tooltip.hide(root, false)
-    onPressedChanged: if (tooltip && pressed) tooltip.hide(root, true)
+    // The tooltip set here, or else, for an icon-only key with a hint, the one its panel shares (PanelContent's
+    // panelTooltip), so keys inside panels name themselves on hover as the bar's do.
+    function hintPopup() {
+        if (tooltip)
+            return tooltip;
+        if (!iconOnly || hint === "")
+            return null;
+        for (let item = parent; item; item = item.parent) {
+            if (item["panelTooltip"] !== undefined)
+                return item["panelTooltip"];
+        }
+        return null;
+    }
+    onHoveredChanged: {
+        const popup = hintPopup();
+        if (popup)
+            hovered ? popup.show(root) : popup.hide(root, false);
+    }
+    onPressedChanged: {
+        const popup = hintPopup();
+        if (popup && pressed)
+            popup.hide(root, true);
+    }
     scale: down && !Theme.reduced ? Theme.pressScale : 1
     Behavior on scale {
         NumberAnimation {

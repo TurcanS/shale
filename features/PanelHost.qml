@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
 import "../core"
+import "../components" as C
 
 // Every panel on one screen. Each comes in its own way and from its own place (see Motion.qml for the character):
 // Control pulls out of its key as a drawer, Notifications unrolls from the bell, Find opens from a scope line, Clock
@@ -44,6 +45,7 @@ PanelWindow {
         }
     }
     onShowingChanged: {
+        hintPopup.shown = false;
         synchronizePanel();
         if (showing)
             begin();
@@ -581,6 +583,7 @@ PanelWindow {
                 enabled: host.showing
                 visible: host.visible
                 active: host.visible
+                panelTooltip: hintPopup
             }
             // System powering up: the part the light bar hasn't reached yet stays dark.
             Rectangle {
@@ -789,5 +792,10 @@ PanelWindow {
         opacity: host.f.plot ? host.f.plot.pen : 0
         border.width: 1
         border.color: Theme.accent
+    }
+    // Hover hints for the open page's icon-only keys; PanelContent hands it to them (see Button.hintPopup).
+    C.Tooltip {
+        id: hintPopup
+        anchor.window: host
     }
 }

@@ -16,6 +16,8 @@ Rectangle {
     property bool entering: false
     // The host draws the case's fill and edge itself, so they can take the entrance's shape.
     property bool bare: false
+    // The panel window's shared hint popup; icon-only Buttons in the page find it through their parents.
+    property var panelTooltip: null
     readonly property var pageItem: loader.item
     function page(name, fallback) {
         return pageItem && pageItem[name] !== undefined && pageItem[name] !== null ? pageItem[name] : fallback;
