@@ -24,6 +24,8 @@ PF_KTHREAD = 0x00200000
 PROTECTED_PROCESSES = ("Hyprland", "systemd", "dbus-daemon", "dbus-broker")
 NVIDIA_QUERY = ["nvidia-smi", "--query-gpu=pci.bus_id,name,utilization.gpu,memory.used,memory.total,temperature.gpu",
                 "--format=csv,noheader,nounits"]
+# One sample of each process's share of the card (sm %) and its frame buffer (MB); takes about a second.
+NVIDIA_PROCESSES = ["nvidia-smi", "pmon", "-c", "1", "-s", "um"]
 
 
 def read(path, default=""):
@@ -104,6 +106,10 @@ class Sampler:
         # (time, {pid: (start, bytes read, bytes written)}) from the last full list, for each process's disk rates.
         self.process_io = (None, {})
         self.users = {}
+        # card → (time, {DRM client id: {engine: busy ns}}), for each GPU client's share of its engines.
+        self.gpu_ticks = {}
+        # (time, {pid: (sm %, frame buffer bytes)}) from the last nvidia-smi pmon.
+        self.nvidia_processes = (None, {})
         self.hz = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
         self.page = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
         self.lock = asyncio.Lock()
@@ -116,16 +122,25 @@ class Sampler:
             now = self.sampled = self.clock()
             # Plain file reads, but an NVMe temperature takes a drive command (~25 ms): off the event loop.
             result = await asyncio.to_thread(self.collect, now)
+            awake_nvidia = []
             for gpu in result["gpus"]:
                 bus, device = gpu.pop("bus"), gpu.pop("device")
                 # Checked again right before the query: nvidia-smi would wake a card that has just gone to sleep.
                 if nvidia and gpu["vendor"] == "nvidia" and gpu["state"] == "active" \
                         and read(Path(device) / "power/runtime_status", "active") != "suspended":
                     gpu.update((await self.nvidia_values(now)).get(bus, {}))
+                    awake_nvidia.append(gpu["id"])
+            # NVIDIA's own driver keeps no per-process figures in fdinfo: while that card is the one on screen (and
+            # awake, as above), nvidia-smi says. With two NVIDIA cards it can't tell them apart, so it isn't asked.
+            extra = {}
+            nvidia_cards = [gpu for gpu in result["gpus"] if gpu["vendor"] == "nvidia"]
+            if processes and processes.startswith("gpu:") and processes[4:] in awake_nvidia and len(nvidia_cards) == 1:
+                extra = await self.nvidia_process_values(now)
             if processes:
+                # "all", "cpu", "memory", "disk", "network" or "gpu:cardN" (the caller checks the name).
                 every = processes == "all"
                 result["processes"] = await asyncio.to_thread(self.processes, now, len(result["cpu"]["cores"]) or 1,
-                                                              "cpu" if every else processes, None if every else 30, every)
+                                                              "cpu" if every else processes, None if every else 30, every, extra)
             result["time"], result["recorded"] = self.record(now, result)
             if history:
                 result["history"] = {key: list(points) for key, points in self.history.items()}
@@ -251,13 +266,15 @@ class Sampler:
                 "load": averages, "processes": processes, "threads": threads, "temperature": sensors["cpu"]}
 
     # Processes
-    def processes(self, now, threads, sort="cpu", limit=30, every=False):
+    def processes(self, now, threads, sort="cpu", limit=30, every=False, gpu_extra=None):
         """The busiest processes, by CPU since the last list or by resident memory: name, CPU as a share of the whole
         processor (so the rows add up to the CPU graph), memory, whether this user may end it, and whether it is one
         that must stay (the shell, its ancestors, the compositor). Kernel threads and zombies are left out. `start`
         (clock ticks after boot) tells a pid apart from a later process that reuses the number. CPU is smoothed over
         the last few lists. `every` lists them all (no limit), each with its parent, threads, state and user, and disk
-        rates for this user's own processes (`read` and `write` in bytes a second; None where the kernel won't say)."""
+        rates for this user's own processes (`read` and `write` in bytes a second; None where the kernel won't say).
+        `sort` may also be "disk" (by read and write), "network" (by `connections` and `listening` sockets) or
+        "gpu:cardN" (by `gpu` percent and `gpuMemory` on that card); those list only the processes doing it."""
         before_time, before = self.process_ticks
         elapsed = now - before_time if before_time is not None else 0.0
         if not 0 < elapsed <= self.max_gap:
@@ -294,8 +311,9 @@ class Sampler:
             row = {"pid": pid, "start": start, "name": head.partition("(")[2], "cpu": round(share, 1),
                    "memory": int(fields[21]) * self.page, "own": owner == uid}
             if every:
-                row.update(ppid=int(fields[1]), threads=int(fields[17]), state=fields[0], user=self.user(owner),
-                           read=None, write=None)
+                row.update(ppid=int(fields[1]), threads=int(fields[17]), state=fields[0], user=self.user(owner))
+            if every or sort == "disk":
+                row.update(read=None, write=None)
                 # Another user's counters aren't readable; the column shows a dash for those.
                 counters = self.io(entry.path) if owner == uid else None
                 if counters:
@@ -309,9 +327,27 @@ class Sampler:
             rows.append(row)
         self.process_ticks = (now, ticks)
         self.process_smooth = smoothed
-        if every:
+        if every or sort == "disk":
             self.process_io = (now, io_now)
-        rows.sort(key=lambda row: (-row["memory"], -row["cpu"]) if sort == "memory" else (-row["cpu"], -row["memory"]))
+        # By disk, network or one GPU: only the processes doing any of it, busiest first.
+        if sort == "disk":
+            rows = [row for row in rows if row["read"] or row["write"]]
+            rows.sort(key=lambda row: -(row["read"] + row["write"]))
+        elif sort == "network":
+            sockets = self.sockets([row["pid"] for row in rows if row["own"]])
+            for row in rows:
+                row["connections"], row["listening"] = sockets.get(row["pid"], (0, 0))
+            rows = [row for row in rows if row["connections"] or row["listening"]]
+            rows.sort(key=lambda row: (-row["connections"], -row["listening"], -row["cpu"]))
+        elif sort.startswith("gpu:"):
+            # From fdinfo, or for an NVIDIA card from nvidia-smi (`gpu_extra`, every user's processes).
+            clients = gpu_extra or self.gpu_clients(sort[4:], now, [row["pid"] for row in rows if row["own"]])
+            for row in rows:
+                row["gpu"], row["gpuMemory"] = clients.get(row["pid"], (None, None))
+            rows = [row for row in rows if row["gpu"] is not None]
+            rows.sort(key=lambda row: (-row["gpu"], -row["gpuMemory"]))
+        else:
+            rows.sort(key=lambda row: (-row["memory"], -row["cpu"]) if sort == "memory" else (-row["cpu"], -row["memory"]))
         rows = rows[:limit] if limit else rows
         kept = self.lineage(os.getpid())
         for row in rows:
@@ -342,6 +378,109 @@ class Sampler:
                 except ValueError:
                     return None
         return (values["read_bytes"], values["write_bytes"]) if len(values) == 2 else None
+
+    def sockets(self, pids):
+        """Per process: (connections, listening sockets) over TCP and UDP, matched from the kernel's socket tables to
+        the process's open files. Only processes whose files this user can read. Linux keeps no traffic count per
+        process without root, so this is what the panel can show for the network."""
+        kinds = {}
+        for table in ("tcp", "tcp6", "udp", "udp6"):
+            for line in read(self.proc / "net" / table).splitlines()[1:]:
+                fields = line.split()
+                if len(fields) < 10 or fields[9] == "0":
+                    continue
+                # TCP 01 is established and 0A listening; a connected UDP socket is 01, a bound one 07.
+                state = fields[3]
+                if state == "01":
+                    kinds[fields[9]] = 0
+                elif state == ("0A" if table.startswith("tcp") else "07"):
+                    kinds[fields[9]] = 1
+        result = {}
+        if not kinds:
+            return result
+        for pid in pids:
+            counts = [0, 0]
+            try:
+                files = list(os.scandir(self.proc / str(pid) / "fd"))
+            except OSError:
+                continue
+            for file in files:
+                try:
+                    target = os.readlink(file.path)
+                except OSError:
+                    continue
+                if target.startswith("socket:["):
+                    kind = kinds.get(target[8:-1])
+                    if kind is not None:
+                        counts[kind] += 1
+            if counts[0] or counts[1]:
+                result[pid] = tuple(counts)
+        return result
+
+    def gpu_clients(self, card, now, pids):
+        """Per process using this GPU: its busiest engine's share of the time since the last look (percent, 0 the first
+        time) and the video and GTT memory it holds, from the DRM fdinfo the kernel keeps for each client (amdgpu,
+        i915, nouveau and others; not NVIDIA's own driver). Only this user's processes. A sleeping GPU is not looked at
+        at all, so this never wakes it."""
+        device = self.sys / "class/drm" / card / "device"
+        if not card.startswith("card") or read(device / "power/runtime_status", "active") == "suspended":
+            return {}
+        bus = os.path.basename(os.path.realpath(device)).lower()
+        before_time, before = self.gpu_ticks.get(card, (None, {}))
+        elapsed = now - before_time if before_time is not None else 0.0
+        if not 0 < elapsed <= self.max_gap:
+            before = {}
+        clients = {}
+        for pid in pids:
+            base = self.proc / str(pid)
+            try:
+                files = list(os.scandir(base / "fd"))
+            except OSError:
+                continue
+            for file in files:
+                try:
+                    if not os.readlink(file.path).startswith("/dev/dri/"):
+                        continue
+                except OSError:
+                    continue
+                info = {}
+                for line in read(base / "fdinfo" / file.name).splitlines():
+                    key, _, value = line.partition(":")
+                    info[key.strip()] = value.strip()
+                client = info.get("drm-client-id")
+                # One client can sit behind several files and processes (a fork, a dup): counted once, for the first.
+                if info.get("drm-pdev", "").lower() != bus or client is None or client in clients:
+                    continue
+                engines = {}
+                for key, value in info.items():
+                    if key.startswith("drm-engine-") and not key.startswith("drm-engine-capacity-"):
+                        amount = value.split()[0] if value else ""
+                        if amount.isdigit():
+                            engines[key[11:]] = int(amount)
+                clients[client] = (pid, engines, sum(self.kibibytes(info.get(key)) for key in self.gpu_memory_keys(info)))
+        usage = {}
+        for client, (pid, engines, memory) in clients.items():
+            last = before.get(client, {})
+            busy = max([(ns - last[name]) / (elapsed * 1e9) * 100 for name, ns in engines.items() if name in last and elapsed > 0] or [0.0])
+            share, held = usage.get(pid, (0.0, 0))
+            usage[pid] = (round(min(100.0, share + max(0.0, busy)), 1), held + memory)
+        self.gpu_ticks[card] = (now, {client: engines for client, (_, engines, _) in clients.items()})
+        return usage
+
+    @staticmethod
+    def gpu_memory_keys(info):
+        """The fdinfo keys for memory a client holds on the GPU: resident VRAM and GTT where the driver gives them,
+        else its older totals."""
+        resident = [key for key in ("drm-resident-vram", "drm-resident-gtt", "drm-resident-local0") if key in info]
+        return resident or [key for key in ("drm-memory-vram", "drm-memory-gtt", "drm-total-local0") if key in info]
+
+    @staticmethod
+    def kibibytes(text):
+        """'58248 KiB' → bytes; 0 when unreadable."""
+        parts = (text or "").split()
+        if not parts or not parts[0].isdigit():
+            return 0
+        return int(parts[0]) * {"KiB": 1024, "MiB": 1048576, "GiB": 1073741824}.get(parts[1] if len(parts) > 1 else "", 1)
 
     def user(self, uid):
         """A uid's login name, remembered; the number when it has none."""
@@ -567,6 +706,35 @@ class Sampler:
                 gpu.update(frequency=number(card / "gt_act_freq_mhz"), frequencyMax=number(card / "gt_RP0_freq_mhz"))
             gpus.append(gpu)
         return gpus
+
+    async def nvidia_process_values(self, now):
+        """{pid: (sm %, frame buffer bytes)} for each process on the NVIDIA card, from `nvidia-smi pmon` (columns
+        found by their header, "-" read as 0), at most every two seconds."""
+        checked, values = self.nvidia_processes
+        if checked is not None and now - checked < self.nvidia_interval or not self.run:
+            return values
+        values = {}
+        try:
+            output = (await self.run(*NVIDIA_PROCESSES, timeout=4)).decode()
+        except Exception:
+            output = ""
+        columns = []
+        for line in output.splitlines():
+            fields = line.lstrip("#").split()
+            if line.startswith("#"):
+                if "pid" in fields:
+                    columns = fields
+                continue
+            if not columns or len(fields) < len(columns) - 1 or not fields[columns.index("pid")].isdigit():
+                continue
+            cell = lambda name: fields[columns.index(name)] if name in columns and columns.index(name) < len(fields) else "-"
+            share = float(cell("sm")) if cell("sm").replace(".", "", 1).isdigit() else 0.0
+            frame = int(cell("fb")) * 1048576 if cell("fb").isdigit() else 0
+            pid = int(cell("pid"))
+            old = values.get(pid, (0.0, 0))
+            values[pid] = (min(100.0, old[0] + share), old[1] + frame)
+        self.nvidia_processes = (now, values)
+        return values
 
     async def nvidia_values(self, now):
         checked, values = self.nvidia

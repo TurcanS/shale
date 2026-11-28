@@ -37,10 +37,11 @@ FocusScope {
     property string error: ""
     // "usage" (devices, graph, the busiest processes) or "processes" (every process).
     property string view: "usage"
-    // Processes: the sort the Usage page lists them by; the End waiting for its second press ("pid:start", or
-    // "force:pid:start" for Force quit, "g:<name>" for a whole app); the process picked on the Processes page; and
-    // the ones sent away here (key → {at, force}), shown as ending until the helper stops listing them.
-    property string processSort: "cpu"
+    // Processes: what the last sample's list was asked for (see processMetric); the End waiting for its second press
+    // ("pid:start", or "force:pid:start" for Force quit, "g:<name>" for a whole app); the process picked on the
+    // Processes page; and the ones sent away here (key → {at, force}), shown as ending until the helper stops listing
+    // them.
+    property string sampleMetric: ""
     property string armed: ""
     property string picked: ""
     property var ending: ({})
@@ -93,7 +94,8 @@ FocusScope {
         const request = ++generation;
         // nvidia-smi keeps an NVIDIA card awake, so its usage is only asked for while that card is on screen.
         const nvidia = !!current && current.kind === "gpu" && current.item.vendor === "nvidia";
-        Backend.request("system.sample", {nvidia: nvidia, history: needsHistory, processes: view === "processes" ? "all" : processSort}, (result, failure) => {
+        const wanted = view === "processes" ? "all" : processMetric;
+        Backend.request("system.sample", {nvidia: nvidia, history: needsHistory, processes: wanted}, (result, failure) => {
             if (request !== generation)
                 return;
             waiting = false;
@@ -101,7 +103,7 @@ FocusScope {
                 error = failure.message || "System data is unavailable.";
             } else {
                 error = "";
-                absorb(result);
+                absorb(result, wanted);
             }
         }, {owner: root});
     }
@@ -125,7 +127,7 @@ FocusScope {
     }
 
     // Arrays are extended in place rather than copied each second; a new or vanished series replaces the map.
-    function absorb(next) {
+    function absorb(next, asked) {
         if (next.history) {
             history = next.history;
             needsHistory = false;
@@ -164,6 +166,7 @@ FocusScope {
             if (Object.keys(kept).length !== Object.keys(ending).length)
                 ending = kept;
         }
+        sampleMetric = asked;
         sample = next;
         arrangeTop();
     }
@@ -339,12 +342,49 @@ FocusScope {
         return process ? process.pid + ":" + process.start : "";
     }
     readonly property var ghost: ({pid: 0, start: 0, name: "", cpu: 0, memory: 0, own: false, protected: true})
-    function sortBy(key) {
-        if (processSort === key)
-            return;
-        processSort = key;
+
+    // The Usage page ranks processes by what the chosen device measures: CPU, memory, disk traffic, network
+    // connections, or use of that GPU. The two columns, the words beside the title and for an empty list follow it.
+    readonly property string processMetric: !current ? "cpu" : current.kind === "gpu" ? "gpu:" + current.item.id
+        : ["memory", "disk", "network"].indexOf(current.kind) >= 0 ? current.kind : "cpu"
+    readonly property var metric: {
+        if (processMetric.startsWith("gpu:")) {
+            const gpu = current.item, nvidia = gpu.vendor === "nvidia";
+            return {title: "on " + current.title, columns: ["GPU", "Memory"], floor: 0.5,
+                    note: nvidia ? "from nvidia-smi" : "your processes",
+                    empty: current.asleep ? "Asleep: nothing is using it" : nvidia ? "No process is using it"
+                         : "None of your processes is using it"};
+        }
+        return ({cpu: {title: "by CPU", columns: ["CPU", "Memory"], floor: 0.5, note: "", empty: "Reading processes…"},
+                 memory: {title: "by memory", columns: ["Memory", "CPU"], floor: 4194304, note: "", empty: "Reading processes…"},
+                 disk: {title: "by disk", columns: ["Read", "Write"], floor: 16384, note: "your processes · all disks",
+                        empty: "None of your processes is reading or writing"},
+                 // Linux keeps no traffic count per process without root, so the network ranks by connections.
+                 network: {title: "by network", columns: ["Connected", "Listening"], floor: 1,
+                           note: "open sockets; traffic per app needs root", empty: "None of your processes has a connection open"}
+                })[processMetric];
+    }
+    // The figure a process is ranked by on the Usage page, and its two cells.
+    function metricValue(process) {
+        return processMetric === "memory" ? process.memory : processMetric === "disk" ? (process.read || 0) + (process.write || 0)
+             : processMetric === "network" ? (process.connections || 0) + (process.listening || 0) / 100
+             : processMetric.startsWith("gpu:") ? (process.gpu || 0) + (process.gpuMemory || 0) / 1e12 : process.cpu;
+    }
+    function cells(process) {
+        if (processMetric === "memory")
+            return [bytes(process.memory), process.cpu.toFixed(1) + "%"];
+        if (processMetric === "disk")
+            return [rate(process.read || 0), rate(process.write || 0)];
+        if (processMetric === "network")
+            return [String(process.connections || 0), String(process.listening || 0)];
+        if (processMetric.startsWith("gpu:"))
+            return [known(process.gpu) ? process.gpu.toFixed(1) + "%" : "–", process.gpuMemory ? bytes(process.gpuMemory) : "–"];
+        return [process.cpu.toFixed(1) + "%", bytes(process.memory)];
+    }
+    // A new device starts its list over; the rows come with the next sample.
+    onProcessMetricChanged: {
         armed = "";
-        arrangeTop(true);
+        syncModel(topModel, []);
         pollTimer.restart();
     }
 
@@ -420,11 +460,11 @@ FocusScope {
     readonly property bool topHeld: topHover.hovered || armed !== ""
     onTopHeldChanged: if (!topHeld) arrangeTop()
     function arrangeTop(fresh) {
-        const rows = sample && sample.processes || [];
+        // Only a list asked for this device: one still on its way from the last device is dropped.
+        const rows = sample && sampleMetric === processMetric ? sample.processes || [] : [];
         const previous = fresh ? [] : topModel.keys;
-        const value = processSort === "memory" ? row => row.memory : row => row.cpu;
         const order = topHeld && !fresh ? heldOrder(rows, processKey, previous)
-                                        : stableOrder(rows, processKey, value, previous, processSort === "memory" ? 4194304 : 0.5);
+                                        : stableOrder(rows, processKey, metricValue, previous, metric.floor);
         syncModel(topModel, order.slice(0, 5).map(processKey));
     }
     ListModel {
@@ -850,9 +890,9 @@ FocusScope {
                         Layout.leftMargin: 6
                         Layout.rightMargin: 6
                         spacing: 12
-                        C.Label { text: "Processes"; font.pixelSize: Theme.body; font.weight: 650; elide: Text.ElideNone }
+                        C.Label { text: "Processes " + root.metric.title; font.pixelSize: Theme.body; font.weight: 650; elide: Text.ElideNone }
                         C.Button {
-                            text: "All processes ›"
+                            text: "All ›"
                             flat: true
                             labelSize: Theme.small
                             implicitHeight: 24
@@ -861,40 +901,27 @@ FocusScope {
                             hint: "Every process, to search, group and end · Ctrl+Tab"
                             onClicked: root.showView("processes")
                         }
-                        // The order holds while pointed at, so a row stays put under the pointer.
+                        // Where the figures come from; while pointed at, that the order holds so a row stays put.
                         C.Label {
-                            text: "Order held"
-                            opacity: root.topHeld ? 1 : 0
+                            text: root.topHeld ? "Order held" : root.metric.note
                             color: Theme.textFaint
                             font.pixelSize: Theme.caption
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignRight
-                            Behavior on opacity { NumberAnimation { duration: Theme.fast } }
                         }
+                        // The first column is the one the list is ranked by.
                         Repeater {
-                            model: [{key: "cpu", text: "CPU"}, {key: "memory", text: "Memory"}]
-                            C.Button {
-                                id: sortKey
-                                required property var modelData
-                                readonly property bool on: root.processSort === modelData.key
-                                text: modelData.text + (on ? " ↓" : "")
-                                flat: true
-                                labelSize: Theme.small
-                                implicitHeight: 24
-                                padding: 4
-                                foreground: on || hovered || visualFocus ? Theme.text : Theme.textDim
-                                hint: "Sort by " + modelData.text.toLowerCase()
-                                Accessible.checkable: true
-                                Accessible.checked: on
-                                Layout.preferredWidth: 70
-                                onClicked: root.sortBy(modelData.key)
-                                contentItem: C.Label {
-                                    text: sortKey.text
-                                    font.pixelSize: Theme.small
-                                    font.weight: Font.DemiBold
-                                    color: sortKey.foreground
-                                    horizontalAlignment: Text.AlignRight
-                                }
+                            model: root.metric.columns
+                            C.Label {
+                                required property string modelData
+                                required property int index
+                                text: modelData + (index === 0 ? " ↓" : "")
+                                color: index === 0 ? Theme.text : Theme.textDim
+                                font.pixelSize: Theme.small
+                                font.weight: Font.DemiBold
+                                horizontalAlignment: Text.AlignRight
+                                elide: Text.ElideNone
+                                Layout.preferredWidth: 80
                             }
                         }
                         Item { Layout.preferredWidth: 74 }
@@ -939,7 +966,8 @@ FocusScope {
                             opacity: going ? 0.5 : 1
                             Behavior on color { ColorAnimation { duration: Theme.fast } }
                             Accessible.role: Accessible.ListItem
-                            Accessible.name: process.name + ", " + process.cpu.toFixed(1) + "% CPU, " + root.bytes(process.memory)
+                            readonly property var figures: root.cells(process)
+                            Accessible.name: process.name + ", " + root.metric.columns[0] + " " + figures[0] + ", " + root.metric.columns[1] + " " + figures[1]
                             MouseArea {
                                 id: processArea
                                 anchors.fill: parent
@@ -970,21 +998,17 @@ FocusScope {
                                     font.pixelSize: Theme.label
                                     Layout.fillWidth: true
                                 }
-                                C.Label {
-                                    text: processRow.process.cpu.toFixed(1) + "%"
-                                    font.pixelSize: Theme.label
-                                    font.features: ({"tnum": 1})
-                                    color: Theme.textSecondary
-                                    horizontalAlignment: Text.AlignRight
-                                    Layout.preferredWidth: 70
-                                }
-                                C.Label {
-                                    text: root.bytes(processRow.process.memory)
-                                    font.pixelSize: Theme.label
-                                    font.features: ({"tnum": 1})
-                                    color: Theme.textSecondary
-                                    horizontalAlignment: Text.AlignRight
-                                    Layout.preferredWidth: 70
+                                Repeater {
+                                    model: 2
+                                    C.Label {
+                                        required property int index
+                                        text: processRow.figures[index]
+                                        font.pixelSize: Theme.label
+                                        font.features: ({"tnum": 1})
+                                        color: index === 0 ? Theme.text : Theme.textSecondary
+                                        horizontalAlignment: Text.AlignRight
+                                        Layout.preferredWidth: 80
+                                    }
                                 }
                                 C.Label {
                                     visible: !processRow.endable
@@ -1027,7 +1051,7 @@ FocusScope {
                     }
                     C.Label {
                         visible: topModel.count === 0
-                        text: root.sample ? "Reading processes…" : ""
+                        text: !root.sample ? "" : root.sampleMetric === root.processMetric ? root.metric.empty : "Reading processes…"
                         font.pixelSize: Theme.label
                         color: Theme.textDim
                         Layout.leftMargin: 6

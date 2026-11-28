@@ -2693,9 +2693,12 @@ class Backend:
             await run("wl-copy", data=value.encode())
             return {"color": value}
         if method == "system.sample":
-            # "cpu" or "memory": the 30 busiest that way; "all": every process, with disk rates, for the Processes page.
+            # The 30 busiest by "cpu", "memory", "disk", "network" or "gpu:cardN" (the device on screen); "all": every
+            # process, with disk rates, for the Processes page.
+            wanted = p.get("processes")
+            known = wanted in ("cpu", "memory", "disk", "network", "all") or isinstance(wanted, str) and re.fullmatch(r"gpu:card\d+", wanted)
             return await self.sysmon.sample(nvidia=p.get("nvidia") is True, history=p.get("history") is True,
-                                            processes=p.get("processes") if p.get("processes") in ("cpu", "memory", "all") else None)
+                                            processes=wanted if known else None)
         if method == "system.process":
             pid, start = p.get("pid"), p.get("start")
             if type(pid) is not int or type(start) is not int:
