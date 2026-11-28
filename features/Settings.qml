@@ -226,7 +226,7 @@ FocusScope {
             spacing: 2
             C.Label {
                 text: "Settings"
-                font.pixelSize: 17
+                font.pixelSize: Theme.title
                 font.weight: 650
                 elide: Text.ElideNone
                 Layout.leftMargin: 10

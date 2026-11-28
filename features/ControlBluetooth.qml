@@ -42,7 +42,7 @@ C.Card {
                 rightPadding: 10
                 topPadding: 0
                 bottomPadding: 0
-                labelSize: 12
+                labelSize: Theme.small
                 cornerRadius: 8
                 foreground: Services.bluetoothScanning ? Theme.accentText : Theme.text
                 Accessible.role: Accessible.CheckBox
@@ -82,7 +82,7 @@ C.Card {
                     C.Label {
                         text: bluetoothScan.text
                         color: bluetoothScan.foreground
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.small
                         font.weight: Font.DemiBold
                     }
                 }
@@ -183,7 +183,7 @@ C.Card {
         C.Caption {
             visible: Services.bluetoothEnabled && (control.nearbyDevices.length > 0 || control.pairedDevices.length > 0)
             text: control.nearbyDevices.length > 0 ? "Nearby" : Services.bluetoothScanning ? "Looking for devices in pairing mode…" : "Scan to add a new device"
-            font.pixelSize: 12
+            font.pixelSize: Theme.small
             Layout.fillWidth: true
             Layout.leftMargin: 4
             Layout.topMargin: 4

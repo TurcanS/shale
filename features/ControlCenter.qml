@@ -500,7 +500,7 @@ FocusScope {
             C.Label {
                 text: outputKey.name
                 color: outputKey.foreground
-                font.pixelSize: 13
+                font.pixelSize: Theme.label
                 font.weight: Font.DemiBold
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -521,7 +521,7 @@ FocusScope {
         C.Label {
             text: root.streamName(appLevel.modelData)
             color: Theme.textSecondary
-            font.pixelSize: 13
+            font.pixelSize: Theme.label
             Layout.preferredWidth: 74
         }
         Slider {
@@ -567,7 +567,7 @@ FocusScope {
             text: appLevel.modelData.audio && appLevel.modelData.audio.muted ? "Off" : String(Math.round(appSlider.value * 100))
             color: Theme.textDim
             font.family: Theme.mono
-            font.pixelSize: 12
+            font.pixelSize: Theme.small
             font.features: {"tnum": 1}
             horizontalAlignment: Text.AlignRight
             Layout.preferredWidth: 34
@@ -809,7 +809,7 @@ FocusScope {
                                             id: focusState
                                             text: Focus.paused ? "paused · " + Focus.minutesText(Focus.remainingSeconds) + " left" : Focus.active ? Focus.minutesText(Focus.remainingSeconds) + " left · held" : "not running"
                                             color: Theme.textDim
-                                            font.pixelSize: 12
+                                            font.pixelSize: Theme.small
                                             Layout.fillWidth: true
                                         }
                                     }
@@ -1043,7 +1043,7 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         text: powerOff.progress > 0 ? "Keep holding" : "Hold to power off"
                         color: Theme.dangerText
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.label
                         font.weight: Font.DemiBold
                     }
                 }

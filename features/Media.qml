@@ -221,7 +221,7 @@ ColumnLayout {
                             width: Math.min(implicitWidth, 130)
                             text: root.player ? root.player.identity : ""
                             color: Theme.textSecondary
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                         }
                     }
                 }
@@ -232,7 +232,7 @@ ColumnLayout {
                     implicitHeight: 24
                     leftPadding: 4
                     rightPadding: 4
-                    labelSize: 12
+                    labelSize: Theme.small
                     cornerRadius: 8
                     foreground: hovered || visualFocus ? Theme.textSecondary : Theme.textDim
                     hint: "Sound and equalizer"
@@ -256,7 +256,7 @@ ColumnLayout {
             C.Label {
                 text: root.player ? [root.player.trackArtist || root.player.identity, root.player.trackAlbum].filter(part => !!part).join(" · ") : ""
                 color: Theme.textMuted
-                font.pixelSize: 14
+                font.pixelSize: Theme.body
                 Layout.fillWidth: true
             }
             Item {
@@ -322,7 +322,7 @@ ColumnLayout {
                 C.Label {
                     text: root.timeLabel(seek.value)
                     color: Theme.textDim
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.caption
                     font.features: ({"tnum": 1})
                 }
                 Item {
@@ -331,7 +331,7 @@ ColumnLayout {
                 C.Label {
                     text: root.showRemaining ? "-" + root.timeLabel((root.player ? root.player.length : 0) - seek.value) : root.timeLabel(root.player ? root.player.length : 0)
                     color: remainingArea.containsMouse ? Theme.text : Theme.textDim
-                    font.pixelSize: 11
+                    font.pixelSize: Theme.caption
                     font.features: ({"tnum": 1})
                     Accessible.role: Accessible.Button
                     Accessible.name: root.showRemaining ? "Show track length" : "Show remaining time"

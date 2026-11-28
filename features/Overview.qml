@@ -149,7 +149,7 @@ FocusScope {
             spacing: 12
             C.Label {
                 text: root.title
-                font.pixelSize: 17
+                font.pixelSize: Theme.title
                 font.weight: 650
                 elide: Text.ElideNone
                 Layout.leftMargin: 2
@@ -160,7 +160,7 @@ FocusScope {
                     : root.folded !== "" ? (root.hits.length ? root.hits.length + (root.hits.length === 1 ? " window matches" : " windows match") : "No window matches “" + root.query.trim() + "”")
                     : (root.currentId > 0 ? "Page " + root.currentId : "Scratch") + " · " + Services.windows.length + (Services.windows.length === 1 ? " window open" : " windows open")
                 color: root.moving ? Theme.accentText : root.folded !== "" && !root.hits.length ? Theme.dangerText : Theme.textDim
-                font.pixelSize: 13
+                font.pixelSize: Theme.label
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }
@@ -170,7 +170,7 @@ FocusScope {
                 Layout.preferredWidth: 260
                 implicitHeight: 34
                 leftPadding: 32
-                font.pixelSize: 13
+                font.pixelSize: Theme.label
                 placeholderText: "Find a window"
                 C.Icon {
                     anchors.left: parent.left
@@ -255,7 +255,7 @@ FocusScope {
                                         anchors.centerIn: parent
                                         text: cell.modelData.label
                                         color: cell.current ? Theme.accentInk : cell.windows.length ? Theme.text : Theme.textFaint
-                                        font.pixelSize: 11
+                                        font.pixelSize: Theme.caption
                                         font.weight: Font.Bold
                                         font.features: ({"tnum": 1})
                                     }
@@ -265,7 +265,7 @@ FocusScope {
                                     text: cell.modelData.id < 0 ? cell.modelData.name + (cell.windows.length ? " · " + cell.windows.length : "")
                                         : cell.windows.length ? cell.windows.length + (cell.windows.length === 1 ? " window" : " windows") : ""
                                     color: pageKey.hovered ? Theme.textSecondary : Theme.textDim
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.small
                                 }
                             }
                         }
@@ -276,7 +276,7 @@ FocusScope {
                             visible: cell.canMove
                             text: "Move here"
                             accent: true
-                            labelSize: 11
+                            labelSize: Theme.caption
                             implicitHeight: 22
                             cornerRadius: 6
                             leftPadding: 9
@@ -349,7 +349,7 @@ FocusScope {
                                     anchors.centerIn: parent
                                     text: cell.canMove ? "Move here" : "Empty"
                                     color: cell.canMove ? Theme.accentText : Theme.textSecondary
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.small
                                     font.weight: Font.DemiBold
                                 }
                             }
@@ -443,7 +443,7 @@ FocusScope {
                                             }
                                             C.Label {
                                                 text: root.appName(card.modelData)
-                                                font.pixelSize: 12
+                                                font.pixelSize: Theme.small
                                                 font.weight: Font.DemiBold
                                                 Layout.fillWidth: true
                                             }
@@ -452,7 +452,7 @@ FocusScope {
                                             visible: !previewFrame.visible && card.height > 52
                                             text: card.modelData.title || ""
                                             color: Theme.textMuted
-                                            font.pixelSize: 11
+                                            font.pixelSize: Theme.caption
                                             Layout.fillWidth: true
                                         }
                                     }
@@ -512,7 +512,7 @@ FocusScope {
                     C.Label {
                         text: parent.modelData.text
                         color: Theme.textDim
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.small
                         elide: Text.ElideNone
                     }
                 }
@@ -524,7 +524,7 @@ FocusScope {
                 text: "Scratch page"
                 glyph: "window"
                 flat: true
-                labelSize: 12
+                labelSize: Theme.small
                 implicitHeight: 26
                 cornerRadius: 7
                 leftPadding: 8

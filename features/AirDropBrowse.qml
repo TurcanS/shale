@@ -112,7 +112,7 @@ FocusScope {
             C.Label {
                 text: root.folder.startsWith(root.home) ? "~" + root.folder.slice(root.home.length) : root.folder
                 color: Theme.textSecondary
-                font.pixelSize: 13
+                font.pixelSize: Theme.label
                 elide: Text.ElideMiddle
                 Layout.fillWidth: true
             }
@@ -192,14 +192,14 @@ FocusScope {
                         }
                         C.Label {
                             text: row.fileName
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.label
                             color: Theme.text
                             Layout.fillWidth: true
                         }
                         C.Label {
                             text: row.fileIsDir ? "" : Format.bytes(row.fileSize)
                             color: Theme.textDim
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                             font.features: ({"tnum": 1})
                         }
                         // Folders open with a click; this ticks one to send whole.
@@ -235,7 +235,7 @@ FocusScope {
             C.Label {
                 text: root.ticked.length ? root.ticked.length + (root.ticked.length === 1 ? " item ticked" : " items ticked") : "Tick files with a click or Space"
                 color: Theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: Theme.small
                 Layout.fillWidth: true
             }
             C.Button {

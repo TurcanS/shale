@@ -94,7 +94,7 @@ ColumnLayout {
                             C.Label {
                                 text: wifiModule.current ? [Math.round(wifiModule.current.signal) + "%", wifiModule.current.band, wifiModule.current.speed ? (wifiModule.current.speed >= 1000 ? (wifiModule.current.speed / 1000).toFixed(1) + " Gb/s" : wifiModule.current.speed + " Mb/s") : ""].filter(part => !!part).join(" · ") : ""
                                 color: Theme.mix(Theme.textSecondary, Theme.text, 0.4)
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.small
                                 Layout.fillWidth: true
                             }
                         }
@@ -148,11 +148,11 @@ ColumnLayout {
                         C.Label {
                             text: "DNS"
                             color: Theme.mix(Theme.textSecondary, Theme.text, 0.4)
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                         }
                         C.Label {
                             text: wifiModule.dnsText
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -190,7 +190,7 @@ ColumnLayout {
                             visible: control.dnsMode === "custom"
                             Layout.fillWidth: true
                             implicitHeight: 34
-                            font.pixelSize: 14
+                            font.pixelSize: Theme.body
                             placeholderText: "Servers, like 9.9.9.9 149.112.112.112"
                             Accessible.name: "DNS servers"
                             enabled: !control.busy
@@ -289,13 +289,13 @@ ColumnLayout {
                                     text: [networkRow.modelData.saved ? "saved" : networkRow.secured ? "" : "open", networkRow.modelData.band || ""].filter(part => !!part).join(" · ")
                                     visible: text !== ""
                                     color: Theme.textDim
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.small
                                 }
                                 C.Label {
                                     text: Math.round(networkRow.modelData.signal) + "%"
                                     color: Theme.textDim
                                     font.family: Theme.mono
-                                    font.pixelSize: 11
+                                    font.pixelSize: Theme.caption
                                     font.features: {"tnum": 1}
                                 }
                                 C.Icon {
@@ -394,7 +394,7 @@ ColumnLayout {
                     id: hiddenName
                     Layout.fillWidth: true
                     implicitHeight: 34
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.body
                     placeholderText: "Network name"
                     Accessible.name: "Hidden network name"
                     onAccepted: hiddenPassword.forceActiveFocus()
@@ -410,7 +410,7 @@ ColumnLayout {
                         id: hiddenPassword
                         Layout.fillWidth: true
                         implicitHeight: 34
-                        font.pixelSize: 14
+                        font.pixelSize: Theme.body
                         placeholderText: "Password, or empty if open"
                         Accessible.name: "Hidden network password"
                         echoMode: TextInput.Password
@@ -431,7 +431,7 @@ ColumnLayout {
                         text: control.busy && control.pendingMethod === "wifi.hidden" ? "Joining…" : "Join"
                         implicitHeight: 34
                         cornerRadius: 9
-                        labelSize: 13
+                        labelSize: Theme.label
                         enabled: !control.busy && hiddenName.text.trim() !== ""
                         onClicked: parent.parent.join()
                     }
@@ -487,7 +487,7 @@ ColumnLayout {
                 id: passwordField
                 Layout.fillWidth: true
                 implicitHeight: 34
-                font.pixelSize: 14
+                font.pixelSize: Theme.body
                 placeholderText: "Password"
                 Accessible.name: "Password for " + (control.selectedNetwork ? control.selectedNetwork.name : "Wi-Fi")
                 echoMode: control.passwordVisible ? TextInput.Normal : TextInput.Password
@@ -527,7 +527,7 @@ ColumnLayout {
                 text: control.busy ? "Joining…" : "Join"
                 implicitHeight: 34
                 cornerRadius: 9
-                labelSize: 13
+                labelSize: Theme.label
                 enabled: !control.busy && !!control.selectedNetwork
                 onClicked: control.connectSelected()
             }

@@ -36,7 +36,7 @@ ColumnLayout {
                     spacing: Theme.gapS
                     C.Label {
                         text: "Mixer"
-                        font.pixelSize: 15
+                        font.pixelSize: Theme.lead
                         font.weight: 650
                         elide: Text.ElideNone
                     }

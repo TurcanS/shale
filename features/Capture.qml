@@ -102,7 +102,7 @@ FocusScope {
             spacing: 12
             C.Label {
                 text: root.title
-                font.pixelSize: 17
+                font.pixelSize: Theme.title
                 font.weight: 650
                 elide: Text.ElideNone
                 Layout.leftMargin: 2
@@ -119,7 +119,7 @@ FocusScope {
             C.Label {
                 text: root.recordingActive ? "Recording · " + root.recordingFolder : root.shortcutHint
                 color: Theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: Theme.small
                 horizontalAlignment: Text.AlignRight
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
@@ -183,7 +183,7 @@ FocusScope {
                             C.Label {
                                 text: tile.modelData.text
                                 color: tile.on ? Theme.text : Theme.textSecondary
-                                font.pixelSize: 13
+                                font.pixelSize: Theme.label
                                 font.weight: Font.DemiBold
                                 Layout.alignment: Qt.AlignHCenter
                             }
@@ -227,7 +227,7 @@ FocusScope {
                             visible: optionRow.note !== ""
                             text: optionRow.note
                             color: Theme.textDim
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                             Layout.maximumWidth: 220
                         }
                         RowLayout {
@@ -277,7 +277,7 @@ FocusScope {
                     C.Button {
                         text: "Open"
                         flat: true
-                        labelSize: 12
+                        labelSize: Theme.small
                         implicitHeight: 26
                         cornerRadius: 7
                         leftPadding: 8
@@ -329,7 +329,7 @@ FocusScope {
             visible: root.error !== ""
             text: root.error
             color: Theme.dangerText
-            font.pixelSize: 12
+            font.pixelSize: Theme.small
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
         }
@@ -348,7 +348,7 @@ FocusScope {
                     text: root.kind === "screenshot" ? "Recent · " + root.screenshotFolder
                         : root.recordingActive ? "Recording to " + ShellState.fileName(ShellState.recording.path || "") : "Recordings · " + root.recordingFolder
                     color: Theme.textDim
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                     Layout.fillWidth: true
                 }
                 Row {
@@ -424,7 +424,7 @@ FocusScope {
                     visible: root.kind === "screenshot" && root.shotCount === 0
                     text: "No screenshots yet"
                     color: Theme.textDim
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                     Layout.preferredHeight: 46
                 }
                 C.Button {
@@ -432,7 +432,7 @@ FocusScope {
                     text: "Open folder"
                     glyph: "folder"
                     flat: true
-                    labelSize: 12
+                    labelSize: Theme.small
                     implicitHeight: 30
                     cornerRadius: 8
                     leftPadding: 8
@@ -474,7 +474,7 @@ FocusScope {
                     cornerRadius: 14
                     leftPadding: 22
                     rightPadding: 22
-                    labelSize: 14
+                    labelSize: Theme.body
                     enabled: !root.pending && Backend.ready && !root.missingTool
                     onClicked: root.capture()
                     background: Rectangle {

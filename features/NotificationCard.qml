@@ -185,14 +185,14 @@ Rectangle {
                 C.Label {
                     text: root.notification.appName || "Notification"
                     color: Theme.textSecondary
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                     font.weight: Font.DemiBold
                     Layout.minimumWidth: 0
                 }
                 C.Label {
                     text: "· " + root.when(root.notification.timestamp)
                     color: Theme.textDim
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                     elide: Text.ElideNone
                     Layout.minimumWidth: implicitWidth
                 }
@@ -221,7 +221,7 @@ Rectangle {
                 id: summary
                 visible: !!root.notification.summary
                 text: root.notification.summary
-                font.pixelSize: 14
+                font.pixelSize: Theme.body
                 font.weight: Font.DemiBold
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
@@ -233,7 +233,7 @@ Rectangle {
                 visible: !!root.notification.body
                 text: root.notification.body
                 color: Theme.textMuted
-                font.pixelSize: 13
+                font.pixelSize: Theme.label
                 lineHeight: 1.1
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
@@ -244,7 +244,7 @@ Rectangle {
                 visible: !root.popup && (notificationBody.truncated || summary.truncated || root.expanded)
                 text: root.expanded ? "Show less" : "Show more"
                 flat: true
-                labelSize: 12
+                labelSize: Theme.small
                 implicitHeight: 26
                 leftPadding: 6
                 rightPadding: 6
@@ -313,7 +313,7 @@ Rectangle {
                         leftPadding: root.popup ? 14 : 12
                         rightPadding: root.popup ? 14 : 12
                         cornerRadius: 8
-                        labelSize: 12
+                        labelSize: Theme.small
                         onClicked: Services.invokeNotification(root.notification.id, modelData.index)
                     }
                 }
@@ -325,7 +325,7 @@ Rectangle {
                     leftPadding: 14
                     rightPadding: 14
                     cornerRadius: 8
-                    labelSize: 12
+                    labelSize: Theme.small
                     onClicked: Services.hidePopup(root.notification.id)
                 }
             }

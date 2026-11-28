@@ -25,7 +25,7 @@ FocusScope {
         C.Button {
             text: "Clear all"
             implicitHeight: 30
-            labelSize: 12
+            labelSize: Theme.small
             cornerRadius: 9
             onClicked: page.clearAll()
         }
@@ -153,7 +153,7 @@ FocusScope {
                 verticalAlignment: Text.AlignBottom
                 text: section
                 color: Theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: Theme.small
                 font.weight: Font.DemiBold
             }
             // Fade inside the delegate: a ListView add transition freezes later rows

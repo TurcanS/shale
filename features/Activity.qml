@@ -313,8 +313,8 @@ FocusScope {
         property string text: ""
         property string note: ""
         spacing: 8
-        C.Label { text: parent.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideNone }
-        C.Label { visible: text !== ""; text: parent.note; font.pixelSize: 12; color: Theme.textDim; Layout.fillWidth: true }
+        C.Label { text: parent.text; font.pixelSize: Theme.body; font.weight: Font.DemiBold; elide: Text.ElideNone }
+        C.Label { visible: text !== ""; text: parent.note; font.pixelSize: Theme.small; color: Theme.textDim; Layout.fillWidth: true }
     }
     // Columns from the bottom: `a` in `color` (the accent at `highlight`), `b` stacked on top in the second colour.
     component Bars: Item {
@@ -391,7 +391,7 @@ FocusScope {
                 required property string modelData
                 required property int index
                 text: modelData + (parent.clock ? ":00" : "")
-                font.pixelSize: 11
+                font.pixelSize: Theme.caption
                 color: Theme.textDim
                 // Halves at the ends, so the middle labels centre on 06, 12 and 18.
                 Layout.fillWidth: true
@@ -446,7 +446,7 @@ FocusScope {
             Layout.fillWidth: true
             Layout.preferredHeight: 32
             spacing: 12
-            C.Label { text: "Activity"; font.pixelSize: 17; font.weight: 650; elide: Text.ElideNone; Layout.leftMargin: 2 }
+            C.Label { text: "Activity"; font.pixelSize: Theme.title; font.weight: 650; elide: Text.ElideNone; Layout.leftMargin: 2 }
             C.Segmented {
                 visible: root.tracking === "on"
                 fill: false
@@ -473,7 +473,7 @@ FocusScope {
                     Rectangle { Layout.preferredWidth: 6; Layout.preferredHeight: 6; radius: 3; color: phaseChip.ink }
                     C.Label {
                         text: ({paused: "Paused", active: "Active now", watching: "Watching", idle: "Idle", away: "Tracking"})[root.phase]
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.small
                         font.weight: Font.DemiBold
                         color: phaseChip.ink
                         elide: Text.ElideNone
@@ -485,7 +485,7 @@ FocusScope {
                 text: root.overview.paused ? "Resume" : "Pause"
                 glyph: root.overview.paused ? "play" : "pause"
                 implicitHeight: 32
-                labelSize: 13
+                labelSize: Theme.label
                 enabled: !root.busy && Backend.ready
                 Accessible.checkable: true
                 Accessible.checked: root.overview.paused
@@ -500,7 +500,7 @@ FocusScope {
                 onClicked: ShellState.close()
             }
         }
-        C.Label { visible: root.error !== ""; text: root.error; color: Theme.dangerText; font.pixelSize: 13; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+        C.Label { visible: root.error !== ""; text: root.error; color: Theme.dangerText; font.pixelSize: Theme.label; Layout.fillWidth: true; wrapMode: Text.WordWrap }
 
         // First run asks; once turned off, the panel says so and offers to turn it back on.
         Item {
@@ -541,7 +541,7 @@ FocusScope {
                                 Layout.fillWidth: true
                                 spacing: Theme.gapM
                                 C.Icon { name: parent.modelData.glyph; size: 16; color: Theme.textMuted; Layout.alignment: Qt.AlignTop }
-                                C.Label { text: parent.modelData.text; font.pixelSize: 13; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                                C.Label { text: parent.modelData.text; font.pixelSize: Theme.label; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                             }
                         }
                     }
@@ -641,7 +641,7 @@ FocusScope {
                                             readonly property var entry: root.dayMap[date] || ({})
                                             text: date === "" ? "hover a day" : Qt.formatDate(new Date(date + "T12:00:00"), "ddd d MMM") + " · " + root.formatTime(entry.active)
                                                 + (entry.watching >= 60 ? " · " + root.formatTime(entry.watching) + " watching" : "")
-                                            font.pixelSize: 12
+                                            font.pixelSize: Theme.small
                                             color: Theme.textDim
                                             elide: Text.ElideNone
                                         }
@@ -727,18 +727,18 @@ FocusScope {
                                                     visible: x + implicitWidth <= monthRow.width
                                                     x: modelData.week * 11
                                                     text: modelData.text
-                                                    font.pixelSize: 11
+                                                    font.pixelSize: Theme.caption
                                                     color: Theme.textDim
                                                     elide: Text.ElideNone
                                                 }
                                             }
                                         }
-                                        C.Label { text: "Less"; font.pixelSize: 11; color: Theme.textDim }
+                                        C.Label { text: "Less"; font.pixelSize: Theme.caption; color: Theme.textDim }
                                         Repeater {
                                             model: root.heatSteps
                                             Rectangle { required property real modelData; width: 9; height: 9; radius: 2; color: Theme.mix(root.heatEmpty, Theme.accent, modelData) }
                                         }
-                                        C.Label { text: "More"; font.pixelSize: 11; color: Theme.textDim }
+                                        C.Label { text: "More"; font.pixelSize: Theme.caption; color: Theme.textDim }
                                     }
                                 }
                             }
@@ -792,8 +792,8 @@ FocusScope {
                                                     anchors.fill: parent
                                                     anchors.leftMargin: 10
                                                     anchors.rightMargin: 10
-                                                    C.Label { text: rhythm.modelData.label; font.pixelSize: 12; color: Theme.textDim; Layout.fillWidth: true }
-                                                    C.Label { text: rhythm.modelData.value; font.pixelSize: 13; font.weight: Font.DemiBold; font.features: ({"tnum": 1}); elide: Text.ElideNone }
+                                                    C.Label { text: rhythm.modelData.label; font.pixelSize: Theme.small; color: Theme.textDim; Layout.fillWidth: true }
+                                                    C.Label { text: rhythm.modelData.value; font.pixelSize: Theme.label; font.weight: Font.DemiBold; font.features: ({"tnum": 1}); elide: Text.ElideNone }
                                                 }
                                             }
                                         }
@@ -818,7 +818,7 @@ FocusScope {
                                     C.Button {
                                         text: "All apps"
                                         flat: true
-                                        labelSize: 12
+                                        labelSize: Theme.small
                                         implicitHeight: 22
                                         padding: 6
                                         foreground: Theme.accentText
@@ -844,8 +844,8 @@ FocusScope {
                                                 spacing: 4
                                                 RowLayout {
                                                     Layout.fillWidth: true
-                                                    C.Label { text: root.appLabel(topApp.modelData.app); font.pixelSize: 13; Layout.fillWidth: true }
-                                                    C.Label { text: root.formatTime(topApp.modelData.total); font.pixelSize: 13; font.features: ({"tnum": 1}); color: Theme.textSecondary; elide: Text.ElideNone }
+                                                    C.Label { text: root.appLabel(topApp.modelData.app); font.pixelSize: Theme.label; Layout.fillWidth: true }
+                                                    C.Label { text: root.formatTime(topApp.modelData.total); font.pixelSize: Theme.label; font.features: ({"tnum": 1}); color: Theme.textSecondary; elide: Text.ElideNone }
                                                 }
                                                 AppBar {
                                                     Layout.fillWidth: true
@@ -862,7 +862,7 @@ FocusScope {
                                 C.Label {
                                     visible: (root.overview.topApps || []).length === 0
                                     text: "Apps appear here once you use them this week."
-                                    font.pixelSize: 13
+                                    font.pixelSize: Theme.label
                                     color: Theme.textDim
                                     wrapMode: Text.WordWrap
                                     Layout.fillWidth: true
@@ -870,7 +870,7 @@ FocusScope {
                                 Item { Layout.fillHeight: true }
                                 C.Label {
                                     text: "App names and times only. Never window titles or what's on screen. It stays on this computer."
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.small
                                     color: Theme.textDim
                                     wrapMode: Text.WordWrap
                                     lineHeight: 1.2
@@ -905,17 +905,17 @@ FocusScope {
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: 10
-                                C.Label { text: root.dayTitle(); font.pixelSize: 20; font.weight: 650; elide: Text.ElideNone; Layout.alignment: Qt.AlignBaseline }
+                                C.Label { text: root.dayTitle(); font.pixelSize: Theme.heading; font.weight: 650; elide: Text.ElideNone; Layout.alignment: Qt.AlignBaseline }
                                 C.Label {
                                     text: Qt.formatDate(root.selected, root.dayTitle() === Qt.formatDate(root.selected, "dddd") ? "d MMMM yyyy" : "dddd d MMMM")
-                                    font.pixelSize: 13
+                                    font.pixelSize: Theme.label
                                     color: Theme.textDim
                                     elide: Text.ElideNone
                                     Layout.alignment: Qt.AlignBaseline
                                 }
                                 C.Label {
                                     text: root.caption !== "" ? root.caption : "Click a stretch of the day"
-                                    font.pixelSize: 13
+                                    font.pixelSize: Theme.label
                                     color: root.caption !== "" ? Theme.textSecondary : Theme.textDim
                                     horizontalAlignment: Text.AlignRight
                                     Layout.fillWidth: true
@@ -990,7 +990,7 @@ FocusScope {
                                     anchors.centerIn: parent
                                     visible: root.daySpans.length === 0
                                     text: root.day.legacy ? "Only the daily total was kept for this day" : "Nothing recorded"
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.small
                                     color: Theme.textDim
                                 }
                             }
@@ -1029,9 +1029,9 @@ FocusScope {
                                     RowLayout {
                                         spacing: 6
                                         Rectangle { Layout.preferredWidth: 8; Layout.preferredHeight: 8; radius: 2; color: part.modelData.color }
-                                        C.Label { text: part.modelData.label; font.pixelSize: 12; color: Theme.textDim }
+                                        C.Label { text: part.modelData.label; font.pixelSize: Theme.small; color: Theme.textDim }
                                     }
-                                    C.Label { text: part.modelData.value; font.pixelSize: 22; font.weight: 650; font.features: ({"tnum": 1}); Layout.fillWidth: true }
+                                    C.Label { text: part.modelData.value; font.pixelSize: Theme.headline; font.weight: 650; font.features: ({"tnum": 1}); Layout.fillWidth: true }
                                 }
                             }
                         }
@@ -1106,13 +1106,13 @@ FocusScope {
                                                     AppTile { app: appLine.modelData.app; rank: appLine.index; size: 20 }
                                                     C.Label {
                                                         text: root.appLabel(appLine.modelData.app)
-                                                        font.pixelSize: 13
+                                                        font.pixelSize: Theme.label
                                                         Layout.fillWidth: true
                                                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openApp(appLine.modelData.app) }
                                                     }
                                                     C.Label {
                                                         text: (appLine.modelData.windows.some(window => !window.startKnown || window.endReason === "gap") ? "partial · " : "") + root.formatTime(appLine.modelData.total)
-                                                        font.pixelSize: 12
+                                                        font.pixelSize: Theme.small
                                                         font.features: ({"tnum": 1})
                                                         color: Theme.textSecondary
                                                         elide: Text.ElideNone
@@ -1161,7 +1161,7 @@ FocusScope {
                                         C.Label {
                                             visible: root.dayAppRows.length === 0
                                             text: root.day.detailAvailable ? "No app windows recorded on this day." : "This day was recorded before app detail was kept; only its total remains."
-                                            font.pixelSize: 13
+                                            font.pixelSize: Theme.label
                                             color: Theme.textDim
                                             wrapMode: Text.WordWrap
                                             Layout.fillWidth: true
@@ -1191,8 +1191,8 @@ FocusScope {
                             Layout.fillWidth: true
                             Layout.bottomMargin: 4
                             spacing: 10
-                            C.Label { text: root.formatTime(root.appsData.total); font.pixelSize: 20; font.weight: 650; font.features: ({"tnum": 1}); elide: Text.ElideNone }
-                            C.Label { text: root.appsSummary(); font.pixelSize: 13; color: Theme.textDim; Layout.fillWidth: true }
+                            C.Label { text: root.formatTime(root.appsData.total); font.pixelSize: Theme.heading; font.weight: 650; font.features: ({"tnum": 1}); elide: Text.ElideNone }
+                            C.Label { text: root.appsSummary(); font.pixelSize: Theme.label; color: Theme.textDim; Layout.fillWidth: true }
                             C.Segmented {
                                 fill: false
                                 segmentHeight: 30
@@ -1202,7 +1202,7 @@ FocusScope {
                                 onActivated: key => root.appsRange = key
                             }
                             C.Button { glyph: "back"; flat: true; implicitWidth: 28; implicitHeight: 28; padding: 6; hint: "Earlier"; onClicked: root.shiftPeriod(-1) }
-                            C.Label { text: root.periodLabel(); font.pixelSize: 13; color: Theme.textSecondary; horizontalAlignment: Text.AlignHCenter; Layout.preferredWidth: 150 }
+                            C.Label { text: root.periodLabel(); font.pixelSize: Theme.label; color: Theme.textSecondary; horizontalAlignment: Text.AlignHCenter; Layout.preferredWidth: 150 }
                             C.Button { glyph: "chevron"; flat: true; implicitWidth: 28; implicitHeight: 28; padding: 6; enabled: root.appsData.end < root.today(); hint: "Later"; onClicked: root.shiftPeriod(1) }
                         }
                         Item {
@@ -1248,7 +1248,7 @@ FocusScope {
                                         anchors.rightMargin: 8
                                         spacing: 12
                                         AppTile { app: appRow.modelData.app; rank: appRow.index }
-                                        C.Label { text: root.appLabel(appRow.modelData.app); font.pixelSize: 14; Layout.preferredWidth: 140 }
+                                        C.Label { text: root.appLabel(appRow.modelData.app); font.pixelSize: Theme.body; Layout.preferredWidth: 140 }
                                         AppBar {
                                             Layout.fillWidth: true
                                             active: appRow.modelData.active
@@ -1257,7 +1257,7 @@ FocusScope {
                                         }
                                         C.Label {
                                             text: root.formatTime(appRow.modelData.total)
-                                            font.pixelSize: 13
+                                            font.pixelSize: Theme.label
                                             font.features: ({"tnum": 1})
                                             horizontalAlignment: Text.AlignRight
                                             Layout.preferredWidth: 70
@@ -1277,8 +1277,8 @@ FocusScope {
                         }
                         RowLayout {
                             spacing: 14
-                            RowLayout { spacing: 6; Swatch { color: Theme.accent } C.Label { text: "Active"; font.pixelSize: 12; color: Theme.textDim } }
-                            RowLayout { spacing: 6; Swatch { color: Theme.second } C.Label { text: "Watching"; font.pixelSize: 12; color: Theme.textDim } }
+                            RowLayout { spacing: 6; Swatch { color: Theme.accent } C.Label { text: "Active"; font.pixelSize: Theme.small; color: Theme.textDim } }
+                            RowLayout { spacing: 6; Swatch { color: Theme.second } C.Label { text: "Watching"; font.pixelSize: Theme.small; color: Theme.textDim } }
                         }
                     }
                 }
@@ -1302,8 +1302,8 @@ FocusScope {
                             spacing: 10
                             C.Button { glyph: "back"; flat: true; implicitWidth: 28; implicitHeight: 28; padding: 6; hint: "All apps · Escape"; onClicked: root.appDetail = "" }
                             AppTile { app: root.appDetail; rank: Math.max(0, (root.appsData.apps || []).findIndex(entry => entry.app === root.appDetail)) }
-                            C.Label { text: root.appLabel(root.appDetail); font.pixelSize: 20; font.weight: 650; elide: Text.ElideNone }
-                            C.Label { text: root.appDetail; font.pixelSize: 12; font.family: Theme.mono; color: Theme.textFaint; elide: Text.ElideMiddle; Layout.fillWidth: true }
+                            C.Label { text: root.appLabel(root.appDetail); font.pixelSize: Theme.heading; font.weight: 650; elide: Text.ElideNone }
+                            C.Label { text: root.appDetail; font.pixelSize: Theme.small; font.family: Theme.mono; color: Theme.textFaint; elide: Text.ElideMiddle; Layout.fillWidth: true }
                         }
                         RowLayout {
                             Layout.fillWidth: true
@@ -1345,8 +1345,8 @@ FocusScope {
                                     }
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        C.Label { text: (root.appData.days || []).length ? Qt.formatDate(new Date(root.appData.days[0].date + "T12:00:00"), "d MMM") : ""; font.pixelSize: 11; color: Theme.textDim; Layout.fillWidth: true }
-                                        C.Label { text: "today"; font.pixelSize: 11; color: Theme.textDim }
+                                        C.Label { text: (root.appData.days || []).length ? Qt.formatDate(new Date(root.appData.days[0].date + "T12:00:00"), "d MMM") : ""; font.pixelSize: Theme.caption; color: Theme.textDim; Layout.fillWidth: true }
+                                        C.Label { text: "today"; font.pixelSize: Theme.caption; color: Theme.textDim }
                                     }
                                 }
                             }
@@ -1389,7 +1389,7 @@ FocusScope {
             Layout.fillWidth: true
             Layout.preferredHeight: 32
             spacing: 12
-            C.Label { text: "Private · local only · kept until you clear it"; font.pixelSize: 12; color: Theme.textDim; Layout.fillWidth: true; Layout.leftMargin: 2 }
+            C.Label { text: "Private · local only · kept until you clear it"; font.pixelSize: Theme.small; color: Theme.textDim; Layout.fillWidth: true; Layout.leftMargin: 2 }
             C.HoldButton {
                 id: clearHistoryButton
                 text: "Clear history"

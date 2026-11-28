@@ -315,7 +315,7 @@ FocusScope {
                 text: root.mutating ? "Updating…" : root.busy ? (search.text ? "Searching…" : "Loading…")
                     : root.shown.length + (search.text ? (root.shown.length === 1 ? " match" : " matches") : (root.shown.length === 1 ? " item" : " items"))
                 color: Theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: Theme.small
                 font.features: ({"tnum": 1})
             }
             Rectangle {
@@ -355,7 +355,7 @@ FocusScope {
             visible: root.error !== "" && root.entries.length > 0
             text: root.error
             color: Theme.dangerText
-            font.pixelSize: 12
+            font.pixelSize: Theme.small
             Layout.fillWidth: true
             Layout.bottomMargin: 4
             wrapMode: Text.WordWrap
@@ -482,7 +482,7 @@ FocusScope {
                             padding: 14
                             text: root.previewText !== "" ? root.previewText + (root.previewCut ? "…" : "") : root.current ? root.current.text : ""
                             color: root.previewLoading && root.previewText === "" ? Theme.textSecondary : Theme.text
-                            font.pixelSize: 15
+                            font.pixelSize: Theme.lead
                             lineHeight: 1.3
                             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                             elide: Text.ElideNone
@@ -534,13 +534,13 @@ FocusScope {
                                 C.Label {
                                     text: parent.modelData.name
                                     color: Theme.textDim
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.small
                                     Layout.preferredWidth: 44
                                 }
                                 C.Label {
                                     text: parent.modelData.value
                                     font.family: Theme.mono
-                                    font.pixelSize: 13
+                                    font.pixelSize: Theme.label
                                     Layout.fillWidth: true
                                 }
                             }
@@ -581,7 +581,7 @@ FocusScope {
                             required property var modelData
                             text: modelData.text
                             color: modelData.dim ? Theme.textDim : Theme.text
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                             Layout.fillWidth: !modelData.dim
                         }
                     }
@@ -592,7 +592,7 @@ FocusScope {
                     C.Button {
                         text: "Copy"
                         accent: true
-                        labelSize: 13
+                        labelSize: Theme.label
                         hint: "Copy and close (Enter)"
                         Layout.fillWidth: true
                         enabled: !root.mutating && !root.busy
@@ -602,7 +602,7 @@ FocusScope {
                         visible: root.openable
                         text: root.current && root.current.kind === "path" && !root.current.folder ? "Show" : "Open"
                         hint: (root.current && root.current.kind === "path" && !root.current.folder ? "Show in folder" : "Open") + " (Ctrl+Enter)"
-                        labelSize: 13
+                        labelSize: Theme.label
                         padding: 12
                         enabled: !root.mutating && !root.busy
                         onClicked: root.open(root.current)
@@ -611,7 +611,7 @@ FocusScope {
                         text: root.current && root.current.pinned ? "Pinned" : "Pin"
                         selected: !!root.current && !!root.current.pinned
                         hint: (selected ? "Unpin" : "Pin: keep it after Clear") + " (Ctrl+P)"
-                        labelSize: 13
+                        labelSize: Theme.label
                         padding: 12
                         enabled: !root.mutating && !root.busy
                         Accessible.role: Accessible.CheckBox
@@ -687,7 +687,7 @@ FocusScope {
                         C.Label {
                             text: parent.modelData.text
                             color: Theme.textDim
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                             elide: Text.ElideNone
                         }
                     }
@@ -695,7 +695,7 @@ FocusScope {
                 C.Label {
                     visible: root.confirmClear
                     text: "Delete all clipboard history? Pins stay."
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                     Layout.fillWidth: true
                 }
                 Item {
@@ -706,7 +706,7 @@ FocusScope {
                     visible: root.confirmClear
                     text: "Cancel"
                     flat: true
-                    labelSize: 12
+                    labelSize: Theme.small
                     implicitHeight: 26
                     cornerRadius: 7
                     enabled: !root.mutating
@@ -716,7 +716,7 @@ FocusScope {
                     visible: root.confirmClear
                     text: "Clear"
                     danger: true
-                    labelSize: 12
+                    labelSize: Theme.small
                     implicitHeight: 26
                     cornerRadius: 7
                     enabled: !root.mutating && !root.busy
@@ -729,7 +729,7 @@ FocusScope {
                     visible: !root.confirmClear
                     text: "Clear history"
                     flat: true
-                    labelSize: 12
+                    labelSize: Theme.small
                     implicitHeight: 26
                     cornerRadius: 7
                     leftPadding: 8

@@ -8,7 +8,7 @@ FocusScope {
     id: root
     readonly property string title: Qt.formatDateTime(today, "dddd d")
     readonly property string headerNote: Qt.formatDateTime(today, "MMMM yyyy") + " · week " + week(today)
-    readonly property int titleSize: 22
+    readonly property int titleSize: Theme.headline
     readonly property int panelWidth: 440
     // Grows past the design height only while the weather search lists cities.
     readonly property int panelHeight: Math.ceil(body.implicitHeight) + Theme.casePadding * 2 + 42
@@ -131,7 +131,7 @@ FocusScope {
                     spacing: 6
                     C.Label {
                         text: Qt.formatDateTime(root.month, "MMMM yyyy")
-                        font.pixelSize: 14
+                        font.pixelSize: Theme.body
                         font.weight: Font.DemiBold
                         Layout.fillWidth: true
                     }
@@ -140,7 +140,7 @@ FocusScope {
                         implicitHeight: 26
                         leftPadding: 10
                         rightPadding: 10
-                        labelSize: 12
+                        labelSize: Theme.small
                         cornerRadius: 8
                         hint: "Go to today · Home"
                         onClicked: root.goToday()
@@ -184,7 +184,7 @@ FocusScope {
                             // Two letters, as in "Mo Tu We".
                             text: Qt.locale().dayName(((root.firstDay + index) % 7) || 7, Locale.ShortFormat).replace(/\.$/, "").slice(0, 2)
                             color: Theme.textDim
-                            font.pixelSize: 11
+                            font.pixelSize: Theme.caption
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             Layout.preferredHeight: 18
@@ -241,7 +241,7 @@ FocusScope {
                             contentItem: C.Label {
                                 text: cell.text
                                 color: cell.isToday ? Theme.accentInk : cell.outside ? Theme.mix(Theme.module, Theme.textDim, 0.4) : Theme.text
-                                font.pixelSize: 13
+                                font.pixelSize: Theme.label
                                 font.weight: cell.isToday ? Font.Bold : Font.Medium
                                 font.features: ({"tnum": 1})
                                 horizontalAlignment: Text.AlignHCenter
@@ -269,7 +269,7 @@ FocusScope {
                     spacing: 6
                     C.Label {
                         text: root.pickedToday ? "Today" : Qt.formatDateTime(root.picked, "dddd d MMMM")
-                        font.pixelSize: 14
+                        font.pixelSize: Theme.body
                         font.weight: Font.DemiBold
                         Layout.fillWidth: true
                     }
@@ -280,7 +280,7 @@ FocusScope {
                         implicitHeight: 26
                         leftPadding: 8
                         rightPadding: 8
-                        labelSize: 12
+                        labelSize: Theme.small
                         cornerRadius: 8
                         Accessible.name: "Copy " + Qt.formatDateTime(root.picked, "dddd, d MMMM yyyy")
                         onClicked: root.copy(Qt.formatDateTime(root.picked, "yyyy-MM-dd"), "Date copied · " + Qt.formatDateTime(root.picked, "yyyy-MM-dd"))
@@ -292,7 +292,7 @@ FocusScope {
                         implicitHeight: 26
                         leftPadding: 8
                         rightPadding: 8
-                        labelSize: 12
+                        labelSize: Theme.small
                         cornerRadius: 8
                         Accessible.name: "Copy current time"
                         onClicked: root.copy(Qt.formatDateTime(new Date(), ShellState.timeFormat), "Time copied")
@@ -310,7 +310,7 @@ FocusScope {
                     C.Label {
                         text: root.pickedToday ? Qt.formatDateTime(root.today, ShellState.timeFormat) : Qt.formatDateTime(root.picked, "ddd")
                         color: Theme.textSecondary
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.label
                         font.features: ({"tnum": 1})
                         Layout.preferredWidth: 44
                     }
@@ -319,14 +319,14 @@ FocusScope {
                         spacing: 0
                         C.Label {
                             text: root.pickedToday ? "Week " + root.week(root.today) + " · day " + root.dayOfYear(root.today) : root.distance(root.picked)
-                            font.pixelSize: 14
+                            font.pixelSize: Theme.body
                             font.weight: Font.DemiBold
                             Layout.fillWidth: true
                         }
                         C.Label {
                             text: root.pickedToday ? Qt.formatDateTime(root.today, "d MMMM yyyy") : "Week " + root.week(root.picked) + " · " + Qt.formatDateTime(root.picked, "d MMMM yyyy")
                             color: Theme.textDim
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                             Layout.fillWidth: true
                         }
                     }

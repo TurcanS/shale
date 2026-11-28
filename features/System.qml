@@ -417,8 +417,8 @@ FocusScope {
                     ColumnLayout {
                         spacing: 1
                         Layout.fillWidth: true
-                        C.Label { text: row.resource.title; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                        C.Label { text: row.resource.subtitle; font.pixelSize: 12; color: Theme.textDim; Layout.fillWidth: true }
+                        C.Label { text: row.resource.title; font.pixelSize: Theme.body; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                        C.Label { text: row.resource.subtitle; font.pixelSize: Theme.small; color: Theme.textDim; Layout.fillWidth: true }
                     }
                 }
             }
@@ -443,17 +443,17 @@ FocusScope {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 10
-                        C.Label { text: root.current ? root.current.title : ""; font.pixelSize: 20; font.weight: 650; elide: Text.ElideNone; Layout.alignment: Qt.AlignBaseline }
+                        C.Label { text: root.current ? root.current.title : ""; font.pixelSize: Theme.heading; font.weight: 650; elide: Text.ElideNone; Layout.alignment: Qt.AlignBaseline }
                         C.Label {
                             text: root.current ? root.current.model : ""
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.label
                             color: Theme.textDim
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignBaseline
                         }
                         C.Label {
                             text: root.current ? root.current.value : ""
-                            font.pixelSize: 22
+                            font.pixelSize: Theme.headline
                             font.weight: 650
                             font.features: ({"tnum": 1})
                             color: Theme.accent
@@ -501,7 +501,7 @@ FocusScope {
                                     required property var modelData
                                     spacing: 5
                                     Rectangle { Layout.preferredWidth: 10; Layout.preferredHeight: 3; radius: 2; color: parent.modelData.color }
-                                    C.Label { text: parent.modelData.text; font.pixelSize: 12; color: Theme.textSecondary }
+                                    C.Label { text: parent.modelData.text; font.pixelSize: Theme.small; color: Theme.textSecondary }
                                 }
                             }
                         }
@@ -512,7 +512,7 @@ FocusScope {
                             anchors.leftMargin: 10
                             anchors.topMargin: 8
                             text: root.graphCaption
-                            font.pixelSize: 11
+                            font.pixelSize: Theme.caption
                             color: Theme.textDim
                         }
                         C.Label {
@@ -522,7 +522,7 @@ FocusScope {
                             anchors.rightMargin: 10
                             anchors.topMargin: 8
                             text: root.current && root.current.scaled ? root.rate(root.scaleFor(root.current.series, root.span, root.revision)) : ""
-                            font.pixelSize: 11
+                            font.pixelSize: Theme.caption
                             font.family: Theme.mono
                             color: Theme.textDim
                         }
@@ -532,7 +532,7 @@ FocusScope {
                             anchors.leftMargin: 10
                             anchors.bottomMargin: 6
                             text: root.span === 300 ? "5 min ago" : "1 min ago"
-                            font.pixelSize: 11
+                            font.pixelSize: Theme.caption
                             color: Theme.textDim
                         }
                         C.Label {
@@ -541,7 +541,7 @@ FocusScope {
                             anchors.rightMargin: 10
                             anchors.bottomMargin: 6
                             text: "now"
-                            font.pixelSize: 11
+                            font.pixelSize: Theme.caption
                             color: Theme.textDim
                         }
                     }
@@ -557,10 +557,10 @@ FocusScope {
                             width: Math.min(parent.width - 80, 360)
                             spacing: 8
                             C.Icon { name: "moon"; size: 28; color: Theme.textMuted; Layout.alignment: Qt.AlignHCenter }
-                            C.Label { text: "Asleep to save power"; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter }
+                            C.Label { text: "Asleep to save power"; font.pixelSize: Theme.lead; font.weight: Font.DemiBold; Layout.alignment: Qt.AlignHCenter }
                             C.Label {
                                 text: "Shale doesn't read a sleeping GPU, so opening this never wakes it."
-                                font.pixelSize: 13
+                                font.pixelSize: Theme.label
                                 color: Theme.textMuted
                                 wrapMode: Text.WordWrap
                                 horizontalAlignment: Text.AlignHCenter
@@ -660,7 +660,7 @@ FocusScope {
                         Layout.leftMargin: 6
                         Layout.rightMargin: 6
                         spacing: 12
-                        C.Label { text: "Processes"; font.pixelSize: 14; font.weight: 650; Layout.fillWidth: true }
+                        C.Label { text: "Processes"; font.pixelSize: Theme.body; font.weight: 650; Layout.fillWidth: true }
                         Repeater {
                             model: [{key: "cpu", text: "CPU"}, {key: "memory", text: "Memory"}]
                             C.Button {
@@ -669,7 +669,7 @@ FocusScope {
                                 readonly property bool on: root.processSort === modelData.key
                                 text: modelData.text + (on ? " ↓" : "")
                                 flat: true
-                                labelSize: 12
+                                labelSize: Theme.small
                                 implicitHeight: 24
                                 padding: 4
                                 foreground: on || hovered || visualFocus ? Theme.text : Theme.textDim
@@ -680,7 +680,7 @@ FocusScope {
                                 onClicked: root.sortBy(modelData.key)
                                 contentItem: C.Label {
                                     text: sortKey.text
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.small
                                     font.weight: Font.DemiBold
                                     color: sortKey.foreground
                                     horizontalAlignment: Text.AlignRight
@@ -720,10 +720,10 @@ FocusScope {
                                         color: Theme.textSecondary
                                     }
                                 }
-                                C.Label { text: processRow.process.name; font.pixelSize: 13; Layout.fillWidth: true }
+                                C.Label { text: processRow.process.name; font.pixelSize: Theme.label; Layout.fillWidth: true }
                                 C.Label {
                                     text: processRow.process.cpu.toFixed(1) + "%"
-                                    font.pixelSize: 13
+                                    font.pixelSize: Theme.label
                                     font.features: ({"tnum": 1})
                                     color: processRow.index === 0 && root.processSort === "cpu" ? Theme.accent : Theme.textSecondary
                                     horizontalAlignment: Text.AlignRight
@@ -731,7 +731,7 @@ FocusScope {
                                 }
                                 C.Label {
                                     text: root.bytes(processRow.process.memory)
-                                    font.pixelSize: 13
+                                    font.pixelSize: Theme.label
                                     font.features: ({"tnum": 1})
                                     color: processRow.index === 0 && root.processSort === "memory" ? Theme.accent : Theme.textSecondary
                                     horizontalAlignment: Text.AlignRight
@@ -741,7 +741,7 @@ FocusScope {
                                     id: endKey
                                     text: processRow.sure ? "Sure?" : "End"
                                     enabled: processRow.endable
-                                    labelSize: 12
+                                    labelSize: Theme.small
                                     implicitHeight: 24
                                     cornerRadius: 7
                                     padding: 0
@@ -768,7 +768,7 @@ FocusScope {
                     C.Label {
                         visible: root.processes.length === 0
                         text: root.sample ? "Reading processes…" : ""
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.label
                         color: Theme.textDim
                         Layout.leftMargin: 6
                         Layout.topMargin: 6

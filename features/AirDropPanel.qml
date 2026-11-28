@@ -141,7 +141,7 @@ FocusScope {
             }
             C.Label {
                 text: root.browsing ? "Choose files" : root.title
-                font.pixelSize: 17
+                font.pixelSize: Theme.title
                 font.weight: 650
                 elide: Text.ElideNone
                 Layout.fillWidth: true
@@ -206,7 +206,7 @@ FocusScope {
                     C.Label {
                         text: AirDrop.error ? AirDrop.error.message : ""
                         color: Theme.dangerText
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.label
                         font.weight: Font.DemiBold
                         wrapMode: Text.WordWrap
                         elide: Text.ElideNone
@@ -216,7 +216,7 @@ FocusScope {
                         visible: text !== ""
                         text: AirDrop.error ? AirDrop.error.hint : ""
                         color: Theme.textSecondary
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.small
                         wrapMode: Text.WordWrap
                         elide: Text.ElideNone
                         Layout.fillWidth: true
@@ -295,7 +295,7 @@ FocusScope {
                     spacing: 1
                     C.Label {
                         text: root.modeTitle
-                        font.pixelSize: 14
+                        font.pixelSize: Theme.body
                         font.weight: Font.DemiBold
                         font.features: ({"tnum": 1})
                         color: Theme.text
@@ -304,7 +304,7 @@ FocusScope {
                     C.Label {
                         text: root.statusText
                         color: Theme.textDim
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.small
                         Layout.fillWidth: true
                     }
                 }
@@ -372,14 +372,14 @@ FocusScope {
                     spacing: 8
                     C.Label {
                         text: "Send"
-                        font.pixelSize: 14
+                        font.pixelSize: Theme.body
                         font.weight: Font.DemiBold
                     }
                     C.Label {
                         visible: AirDrop.hasStaged
                         text: AirDrop.stagedUrl ? "a link" : (AirDrop.staged.length === 1 ? "1 item" : AirDrop.staged.length + " items") + " · " + Format.bytes(AirDrop.stagedBytes)
                         color: Theme.textDim
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.small
                         font.features: ({"tnum": 1})
                         Layout.fillWidth: true
                     }
@@ -441,7 +441,7 @@ FocusScope {
                         C.Label {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: drop.containsDrag ? "Drop to share" : "Drop files or a link here"
-                            font.pixelSize: 14
+                            font.pixelSize: Theme.body
                             font.weight: Font.DemiBold
                             color: drop.containsDrag ? Theme.accentText : Theme.text
                         }
@@ -449,7 +449,7 @@ FocusScope {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: "Ctrl+O to browse · Ctrl+V to paste a link"
                             color: Theme.textDim
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                         }
                         Item {
                             width: 1
@@ -509,7 +509,7 @@ FocusScope {
                             }
                             C.Label {
                                 text: item.modelData.name
-                                font.pixelSize: 13
+                                font.pixelSize: Theme.label
                                 elide: Text.ElideMiddle
                                 Layout.fillWidth: true
                             }
@@ -517,7 +517,7 @@ FocusScope {
                                 visible: item.modelData.size >= 0
                                 text: Format.bytes(item.modelData.size)
                                 color: Theme.textDim
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.small
                                 font.features: ({"tnum": 1})
                             }
                             C.Button {
@@ -535,7 +535,7 @@ FocusScope {
                         visible: !AirDrop.stagedUrl && AirDrop.staged.length > 4
                         text: "and " + (AirDrop.staged.length - 4) + " more"
                         color: Theme.textDim
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.small
                         Layout.leftMargin: 38
                         Layout.topMargin: 2
                     }
@@ -554,13 +554,13 @@ FocusScope {
                     spacing: 8
                     C.Label {
                         text: "Send to"
-                        font.pixelSize: 14
+                        font.pixelSize: Theme.body
                         font.weight: Font.DemiBold
                     }
                     C.Label {
                         text: root.sendStatus
                         color: root.busy ? Theme.accentText : Theme.textDim
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.small
                         font.features: ({"tnum": 1})
                         Layout.fillWidth: true
                     }
@@ -609,14 +609,14 @@ FocusScope {
                         spacing: 2
                         C.Label {
                             text: root.searchWords[0]
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.label
                             font.weight: Font.DemiBold
                             Layout.fillWidth: true
                         }
                         C.Label {
                             text: root.searchWords[1]
                             color: Theme.textDim
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                             wrapMode: Text.WordWrap
                             elide: Text.ElideNone
                             Layout.fillWidth: true
@@ -663,7 +663,7 @@ FocusScope {
                     Layout.bottomMargin: 2
                     C.Label {
                         text: "Recent"
-                        font.pixelSize: 14
+                        font.pixelSize: Theme.body
                         font.weight: Font.DemiBold
                         Layout.fillWidth: true
                     }
@@ -730,7 +730,7 @@ FocusScope {
                                 Layout.fillWidth: true
                                 C.Label {
                                     text: entry.modelData.title
-                                    font.pixelSize: 13
+                                    font.pixelSize: Theme.label
                                     elide: Text.ElideMiddle
                                     Layout.fillWidth: true
                                 }
@@ -741,7 +741,7 @@ FocusScope {
                                            : ({declined: "declined", failed: m.dir === "in" ? "didn't arrive" : "didn't send", cancelled: "cancelled"})[m.phase] || "",
                                            m.time ? root.ago(m.time) : ""].filter(part => part).join(" · ")
                                     color: entry.good ? Theme.textDim : Theme.dangerText
-                                    font.pixelSize: 12
+                                    font.pixelSize: Theme.small
                                     Layout.fillWidth: true
                                 }
                             }
@@ -749,7 +749,7 @@ FocusScope {
                                 visible: entry.enabled && entry.hovered
                                 text: entry.modelData.url ? "Open link" : "Open"
                                 color: Theme.textDim
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.small
                             }
                             C.Button {
                                 visible: entry.good && !entry.modelData.url && entry.target !== ""

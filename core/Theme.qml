@@ -134,8 +134,11 @@ QtObject {
     readonly property int label: Math.max(12, body - 1)
     readonly property int small: Math.max(12, body - 2)
     readonly property int caption: Math.max(11, body - 3)
-    // In-page titles and headline numbers.
+    // Emphasised rows and module titles; panel titles; in-page titles; headline numbers and the larger page titles.
+    readonly property int lead: Math.max(15, body + 1)
+    readonly property int title: Math.max(17, body + 3)
     readonly property int heading: Math.max(20, body + 6)
+    readonly property int headline: Math.max(22, body + 8)
     readonly property bool reduced: ShellState.setting("reducedMotion", false)
     // Power saver always trims effects; the setting keeps them trimmed in every mode.
     readonly property bool lowPower: ShellState.powerSaver || ShellState.setting("batterySaving", false)

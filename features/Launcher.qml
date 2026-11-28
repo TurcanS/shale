@@ -695,13 +695,13 @@ FocusScope {
                 C.Label {
                     text: root.query.trim().replace(/^=\s*/, "")
                     color: Theme.textSecondary
-                    font.pixelSize: 15
+                    font.pixelSize: Theme.lead
                     Layout.maximumWidth: parent.width * 0.4
                 }
                 C.Label {
                     text: "="
                     color: Theme.textDim
-                    font.pixelSize: 15
+                    font.pixelSize: Theme.lead
                 }
                 C.Label {
                     text: root.calculationValid ? root.calculation : root.calculating ? "…" : root.unitQuery ? "Check the units" : "Check your expression"
@@ -717,7 +717,7 @@ FocusScope {
                     text: root.copying ? "Copying…" : "Copy"
                     glyph: "copy"
                     flat: true
-                    labelSize: 12
+                    labelSize: Theme.small
                     implicitHeight: 32
                     enabled: root.calculationValid && !root.copying
                     onClicked: root.copyCalculation()
@@ -783,7 +783,7 @@ FocusScope {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: parent.modelData.text
                                         color: Theme.textSecondary
-                                        font.pixelSize: 13
+                                        font.pixelSize: Theme.label
                                         font.features: ({"tnum": 1})
                                     }
                                 }
@@ -814,7 +814,7 @@ FocusScope {
                         topPadding: 4
                         text: entry.modelData.header || ""
                         color: Theme.textDim
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.small
                         font.weight: Font.DemiBold
                     }
                     C.ListRow {
@@ -866,7 +866,7 @@ FocusScope {
                                 visible: text !== ""
                                 text: entry.current ? root.verb(entry.modelData) + " ↵" : entry.modelData.hint || ""
                                 color: entry.current ? Theme.accentText : Theme.textDim
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.small
                                 elide: Text.ElideNone
                                 Layout.rightMargin: 2
                             }
@@ -973,7 +973,7 @@ FocusScope {
                         C.Label {
                             text: parent.modelData.text
                             color: Theme.textDim
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                             elide: Text.ElideNone
                         }
                     }
@@ -1005,7 +1005,7 @@ FocusScope {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: (prefixButton.index > 0 ? " · " : "") + prefixButton.modelData.text
                                 color: prefixButton.hovered ? Theme.text : Theme.textDim
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.small
                                 elide: Text.ElideNone
                             }
                         }
@@ -1015,7 +1015,7 @@ FocusScope {
                     visible: root.mode === "emoji" && !!root.current
                     text: root.current ? root.current.name : ""
                     color: Theme.textDim
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                     Layout.fillWidth: true
                 }
                 Item {
@@ -1026,7 +1026,7 @@ FocusScope {
                     visible: !root.calculatorQuery && (root.mode !== "web")
                     text: root.view.count + (root.view.count === 1 ? " result" : " results")
                     color: Theme.textDim
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                     font.features: ({"tnum": 1})
                     elide: Text.ElideNone
                 }

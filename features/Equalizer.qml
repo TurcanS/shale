@@ -146,14 +146,14 @@ Rectangle {
             spacing: Theme.gapS
             C.Label {
                 text: "Equalizer"
-                font.pixelSize: 15
+                font.pixelSize: Theme.lead
                 font.weight: 650
                 elide: Text.ElideNone
             }
             C.Label {
                 text: root.switching ? (root.eqOn ? "starting…" : "turning off…") : root.eqOn ? "all audio" : "off"
                 color: Theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: Theme.small
                 Layout.fillWidth: true
             }
             C.Switch {
@@ -349,13 +349,13 @@ Rectangle {
                 Layout.fillWidth: true
                 text: root.headroom > 0 ? "Level lowered " + root.headroom.toFixed(1) + " dB to prevent clipping" : "Double-click a point to reset it"
                 color: Theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: Theme.small
             }
             C.Button {
                 text: "Reset"
                 flat: true
                 implicitHeight: 28
-                labelSize: 12
+                labelSize: Theme.small
                 enabled: root.levels.some(v => v !== 0)
                 hint: "Reset all bands to flat"
                 onClicked: root.glideTo(root.presets.flat, "flat")

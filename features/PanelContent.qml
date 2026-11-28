@@ -58,7 +58,7 @@ Rectangle {
             }
             C.Label {
                 text: root.page("title", "Shale")
-                font.pixelSize: root.page("titleSize", 17)
+                font.pixelSize: root.page("titleSize", Theme.title)
                 font.weight: 650
                 elide: Text.ElideNone
                 Layout.leftMargin: root.canGoBack ? -2 : 2
@@ -77,7 +77,7 @@ Rectangle {
                     anchors.centerIn: parent
                     text: parent.count
                     color: Theme.textSecondary
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                     font.weight: 650
                     font.features: ({"tnum": 1})
                 }
@@ -113,7 +113,7 @@ Rectangle {
                         id: chipText
                         text: headerChip.chip ? headerChip.chip.text : ""
                         color: headerChip.chip && headerChip.chip.on ? Theme.text : Theme.textMuted
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.small
                         font.weight: Font.DemiBold
                         elide: Text.ElideNone
                     }
@@ -124,7 +124,7 @@ Rectangle {
                 visible: note !== "" && typeof root.page("noteClicked", null) !== "function"
                 text: note
                 color: Theme.textDim
-                font.pixelSize: 13
+                font.pixelSize: Theme.label
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
             }
@@ -134,7 +134,7 @@ Rectangle {
                 text: root.page("headerNote", "")
                 hint: root.page("noteHint", "")
                 flat: true
-                labelSize: 13
+                labelSize: Theme.label
                 foreground: hovered || visualFocus ? Theme.textSecondary : Theme.textDim
                 implicitHeight: 28
                 leftPadding: 6

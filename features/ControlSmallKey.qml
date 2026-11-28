@@ -11,7 +11,7 @@ C.Button {
     rightPadding: 10
     topPadding: 0
     bottomPadding: 0
-    labelSize: 12
+    labelSize: Theme.small
     cornerRadius: 8
     background: Rectangle {
         radius: smallKey.cornerRadius

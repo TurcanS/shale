@@ -169,14 +169,14 @@ Rectangle {
                 spacing: 1
                 C.Label {
                     text: "Weather"
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.body
                     font.weight: Font.DemiBold
                     Layout.fillWidth: true
                 }
                 C.Label {
                     text: "See the forecast and the sun's path here"
                     color: Theme.textDim
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }
@@ -238,7 +238,7 @@ Rectangle {
                 visible: root.results.length === 0
                 text: root.searchBusy ? "Searching…" : root.searchError
                 color: Theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: Theme.small
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
                 Layout.leftMargin: 4
@@ -260,7 +260,7 @@ Rectangle {
                         spacing: 0
                         C.Label {
                             text: resultButton.modelData.name
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.label
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
                             Layout.fillWidth: true
@@ -269,7 +269,7 @@ Rectangle {
                             visible: text !== ""
                             text: resultButton.modelData.region
                             color: Theme.textDim
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -303,7 +303,7 @@ Rectangle {
                 C.Label {
                     text: root.weather ? root.weather.current.label : root.loading ? "Loading weather…" : root.error || "Weather unavailable"
                     color: root.weather ? Theme.text : Theme.textDim
-                    font.pixelSize: 14
+                    font.pixelSize: Theme.body
                     font.weight: Font.DemiBold
                     Layout.fillWidth: true
                 }
@@ -320,7 +320,7 @@ Rectangle {
                         return "Feels " + root.degrees(now.feelsLike) + wind + " · " + place;
                     }
                     color: Theme.textDim
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                     Layout.fillWidth: true
                 }
             }
@@ -339,12 +339,12 @@ Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: root.dayName(dayCell.modelData.date)
                             color: Theme.textDim
-                            font.pixelSize: 11
+                            font.pixelSize: Theme.caption
                         }
                         C.Label {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: root.degrees(dayCell.modelData.high)
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.label
                             font.weight: Font.DemiBold
                             font.features: ({"tnum": 1})
                         }
@@ -457,14 +457,14 @@ Rectangle {
             C.Label {
                 text: root.sun && root.sun.rise ? "Sunrise " + Qt.formatDateTime(new Date(root.sun.rise), ShellState.timeFormat) : ""
                 color: Theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: Theme.small
                 font.features: ({"tnum": 1})
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
             }
             C.Label {
                 text: root.sky.status
-                font.pixelSize: 12
+                font.pixelSize: Theme.small
                 font.features: ({"tnum": 1})
                 horizontalAlignment: Text.AlignHCenter
                 Layout.fillWidth: true
@@ -473,7 +473,7 @@ Rectangle {
             C.Label {
                 text: root.sun && root.sun.set ? "Sunset " + Qt.formatDateTime(new Date(root.sun.set), ShellState.timeFormat) : ""
                 color: Theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: Theme.small
                 font.features: ({"tnum": 1})
                 horizontalAlignment: Text.AlignRight
                 Layout.fillWidth: true
@@ -485,7 +485,7 @@ Rectangle {
             visible: root.hasLocation && !root.searching && !!root.weather && !!root.weather.stale
             text: "Offline · updated " + (root.weather ? root.age(root.weather.fetched) : "")
             color: Theme.textDim
-            font.pixelSize: 11
+            font.pixelSize: Theme.caption
             Layout.fillWidth: true
         }
     }

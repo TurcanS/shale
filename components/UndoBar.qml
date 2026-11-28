@@ -79,13 +79,13 @@ Item {
             spacing: Theme.gapS
             C.Label {
                 text: root.text
-                font.pixelSize: 13
+                font.pixelSize: Theme.label
                 Layout.fillWidth: true
             }
             C.Button {
                 text: "Undo"
                 flat: true
-                labelSize: 13
+                labelSize: Theme.label
                 implicitHeight: 32
                 cornerRadius: 8
                 foreground: Theme.accentText

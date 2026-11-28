@@ -228,7 +228,7 @@ AbstractButton {
         }
         C.Label {
             text: root.name
-            font.pixelSize: 13
+            font.pixelSize: Theme.label
             font.weight: Font.DemiBold
             color: !root.available || root.lost ? Theme.textDim : Theme.text
             horizontalAlignment: Text.AlignHCenter
@@ -236,7 +236,7 @@ AbstractButton {
         }
         C.Label {
             text: root.status || " "
-            font.pixelSize: 12
+            font.pixelSize: Theme.small
             font.features: ({"tnum": 1})
             color: root.phase === "declined" || root.phase === "failed" ? Theme.dangerText
                  : root.moving || root.phase === "done" ? Theme.accentText : Theme.textDim

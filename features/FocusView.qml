@@ -122,7 +122,7 @@ ColumnLayout {
                     id: under
                     text: root.phase === "running" ? "until " + Qt.formatDateTime(new Date(Focus.endsAt), ShellState.timeFormat) : root.phase === "paused" ? "paused" : "left"
                     color: Theme.textDim
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.label
                     Layout.alignment: Qt.AlignHCenter
                 }
             }
@@ -137,7 +137,7 @@ ColumnLayout {
                 C.Label {
                     text: "Length"
                     color: Theme.textDim
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                 }
                 // Picked before a session starts; a running one keeps its length (the bar chip adds or takes 5 min).
                 C.Segmented {
@@ -170,7 +170,7 @@ ColumnLayout {
                             anchors.centerIn: parent
                             text: root.held
                             color: root.held > 0 ? Theme.accentText : Theme.text
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.label
                             font.weight: 650
                             font.features: ({"tnum": 1})
                         }
@@ -178,7 +178,7 @@ ColumnLayout {
                     C.Label {
                         text: (root.held === 1 ? "notification" : "notifications") + " held until you finish"
                         color: Theme.textSecondary
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.label
                         wrapMode: Text.WordWrap
                         lineHeight: 1.1
                         Layout.fillWidth: true
@@ -188,7 +188,7 @@ ColumnLayout {
             C.Label {
                 text: "Urgent notifications still pop up. The bar shows a ring while this runs."
                 color: Theme.textDim
-                font.pixelSize: 12
+                font.pixelSize: Theme.small
                 wrapMode: Text.WordWrap
                 lineHeight: 1.2
                 Layout.fillWidth: true
@@ -215,7 +215,7 @@ ColumnLayout {
             C.Label {
                 text: !root.summary || root.summary.total === 0 ? "nothing came in while you worked" : root.summary.total + " came in while you worked"
                 color: Theme.textDim
-                font.pixelSize: 13
+                font.pixelSize: Theme.label
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignBaseline
             }
@@ -249,7 +249,7 @@ ColumnLayout {
                             anchors.centerIn: parent
                             text: (group.modelData.appName || "?").charAt(0).toUpperCase()
                             color: group.index === 0 ? Theme.accentInk : Theme.textSecondary
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                             font.weight: Font.Bold
                         }
                     }
@@ -259,12 +259,12 @@ ColumnLayout {
                         C.Label {
                             text: group.modelData.appName || "Notification"
                             color: Theme.textDim
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                             Layout.fillWidth: true
                         }
                         C.Label {
                             text: group.modelData.latest
-                            font.pixelSize: 14
+                            font.pixelSize: Theme.body
                             Layout.fillWidth: true
                         }
                     }
@@ -272,7 +272,7 @@ ColumnLayout {
                         visible: group.modelData.count > 1
                         text: "×" + group.modelData.count
                         color: Theme.textDim
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.small
                         font.features: ({"tnum": 1})
                     }
                 }
@@ -282,7 +282,7 @@ ColumnLayout {
             visible: !!root.summary && root.summary.groups.length > 4
             text: root.summary ? "and " + (root.summary.groups.length - 4) + " more apps in Notifications" : ""
             color: Theme.textDim
-            font.pixelSize: 12
+            font.pixelSize: Theme.small
             Layout.fillWidth: true
         }
         Item {
@@ -300,13 +300,13 @@ ColumnLayout {
             accent: root.phase !== "running"
             glyph: root.phase === "running" ? "pause" : "play"
             text: ({ready: "Start", running: "Pause", paused: "Resume", done: "Start another"})[root.phase]
-            labelSize: 14
+            labelSize: Theme.body
             onClicked: root.primary()
         }
         C.Button {
             implicitHeight: 44
             text: "End now"
-            labelSize: 14
+            labelSize: Theme.body
             enabled: Focus.active
             onClicked: Focus.end(true)
         }

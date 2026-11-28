@@ -93,7 +93,7 @@ ColumnLayout {
                 implicitHeight: 28
                 leftPadding: 10
                 rightPadding: 10
-                labelSize: 12
+                labelSize: Theme.small
                 cornerRadius: 14
                 foreground: Theme.text
                 Layout.rightMargin: 4

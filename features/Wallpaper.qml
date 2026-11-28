@@ -343,7 +343,7 @@ FocusScope {
                 Layout.preferredWidth: 220
                 implicitHeight: 32
                 leftPadding: 32
-                font.pixelSize: 13
+                font.pixelSize: Theme.label
                 enabled: !root.applying
                 placeholderText: root.online ? "Search " + root.sourceName : "Search"
                 Accessible.name: "Search wallpapers"
@@ -539,7 +539,7 @@ FocusScope {
                         C.Label {
                             anchors.centerIn: parent
                             text: ShellState.wallpaperDownloading ? "Saving…" : "Applying…"
-                            font.pixelSize: 15
+                            font.pixelSize: Theme.lead
                             font.weight: Font.DemiBold
                         }
                     }
@@ -555,7 +555,7 @@ FocusScope {
                             id: inUseLabel
                             anchors.centerIn: parent
                             text: "In use"
-                            font.pixelSize: 12
+                            font.pixelSize: Theme.small
                             font.weight: Font.DemiBold
                         }
                     }
@@ -623,7 +623,7 @@ FocusScope {
                 spacing: 0
                 C.Label {
                     text: root.current ? root.current.name : root.online ? root.sourceName : "Wallpapers"
-                    font.pixelSize: 15
+                    font.pixelSize: Theme.lead
                     font.weight: 650
                     Layout.fillWidth: true
                 }
@@ -640,7 +640,7 @@ FocusScope {
                         return parts.concat([where, note]).filter(part => !!part).join(" · ");
                     }
                     color: ShellState.wallpaperError ? Theme.dangerText : root.error ? Theme.warning : Theme.textDim
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                     font.features: ({"tnum": 1})
                     Layout.fillWidth: true
                 }
@@ -688,7 +688,7 @@ FocusScope {
                 text: ShellState.wallpaperDownloading ? "Saving…" : ShellState.wallpaperBusy ? "Applying…" : root.isCurrent ? "In use" : root.current && root.current.remote && !root.current.path ? "Save and use" : "Use"
                 accent: !!root.current && !root.isCurrent
                 implicitHeight: 40
-                labelSize: 13
+                labelSize: Theme.label
                 enabled: !!root.current && !root.isCurrent && !root.applying
                 hint: "Enter"
                 onClicked: root.apply()

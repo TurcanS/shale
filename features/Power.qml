@@ -146,7 +146,7 @@ FocusScope {
             }
             C.Label {
                 text: tile.text
-                font.pixelSize: 13
+                font.pixelSize: Theme.label
                 font.weight: 650
                 Layout.fillWidth: true
             }
@@ -249,7 +249,7 @@ FocusScope {
                     C.Label {
                         text: powerOff.progress > 0 ? "Keep holding" : "Power off"
                         color: Theme.dangerText
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.label
                         font.weight: 650
                         horizontalAlignment: Text.AlignHCenter
                         Layout.fillWidth: true
@@ -257,7 +257,7 @@ FocusScope {
                     C.Label {
                         text: "hold 1 s"
                         color: Theme.mix(Theme.dangerText, Theme.module, 0.3)
-                        font.pixelSize: 11
+                        font.pixelSize: Theme.caption
                         horizontalAlignment: Text.AlignHCenter
                         Layout.fillWidth: true
                     }
@@ -298,7 +298,7 @@ FocusScope {
                             spotlight: root.spotlight
                         })[statusLine.mode] || "Press a letter, or hold Power off for a second."
                     color: statusLine.mode === "recording" ? Theme.warning : Theme.textSecondary
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                     Layout.fillWidth: true
                 }
             }

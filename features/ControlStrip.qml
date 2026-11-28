@@ -47,7 +47,7 @@ Rectangle {
         spacing: Theme.gapS
         C.Label {
             text: strip.title
-            font.pixelSize: 12
+            font.pixelSize: Theme.small
             font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
             Layout.alignment: Qt.AlignHCenter
@@ -187,7 +187,7 @@ Rectangle {
             text: strip.muted ? "Off" : String(Math.round((fader.pressed ? fader.value : strip.value) * 100))
             color: strip.silent ? Theme.textFaint : Theme.textSecondary
             font.family: Theme.mono
-            font.pixelSize: 11
+            font.pixelSize: Theme.caption
             font.features: {"tnum": 1}
             Layout.alignment: Qt.AlignHCenter
         }

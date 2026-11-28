@@ -192,7 +192,7 @@ ColumnLayout {
                     implicitWidth: 104
                     implicitHeight: 30
                     cornerRadius: 8
-                    labelSize: 12
+                    labelSize: Theme.small
                     hint: (shortcut.active ? "Stop recording " : "Change the ") + shortcut.modelData.title + " shortcut"
                     onClicked: shortcut.active ? root.stop() : root.start(shortcut.modelData.action)
                 }

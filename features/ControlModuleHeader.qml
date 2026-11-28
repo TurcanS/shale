@@ -22,7 +22,7 @@ RowLayout {
     C.Label {
         text: moduleHeader.note
         color: Theme.textDim
-        font.pixelSize: 12
+        font.pixelSize: Theme.small
         horizontalAlignment: moduleHeader.noteRight ? Text.AlignRight : Text.AlignLeft
         Layout.fillWidth: true
         Layout.minimumWidth: 0

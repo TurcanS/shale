@@ -6,7 +6,7 @@ import "../components" as C
 C.Button {
     id: powerKey
     implicitHeight: 44
-    labelSize: 13
+    labelSize: Theme.label
     cornerRadius: Theme.radiusCard
     background: Rectangle {
         radius: powerKey.cornerRadius

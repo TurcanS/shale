@@ -113,7 +113,7 @@ Rectangle {
                 C.Label {
                     text: root.status
                     color: Theme.textDim
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.small
                     Layout.fillWidth: true
                 }
             }
@@ -151,7 +151,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         text: Math.round(root.device.battery * 100) + "%"
                         color: root.lowBattery ? Theme.dangerText : Theme.textSecondary
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.small
                         font.weight: Font.DemiBold
                         font.features: {"tnum": 1}
                     }
@@ -166,7 +166,7 @@ Rectangle {
                 rightPadding: 10
                 topPadding: 0
                 bottomPadding: 0
-                labelSize: 12
+                labelSize: Theme.small
                 cornerRadius: 8
                 enabled: !root.busy && !root.locked
                 Accessible.name: text + " " + root.name
