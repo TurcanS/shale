@@ -37,23 +37,24 @@ FocusScope {
         easing.bezierCurve: Theme.easeOut
     }
     // Aliases keep older names working: `shale settings control-center`, Find's "settings:Control center", and the
-    // Motion and Audio pages, now part of Appearance and Sound.
+    // Motion and Audio pages, now part of Appearance and Sound. Pages of one group stay together: the sidebar heads
+    // each group where it starts.
     readonly property var categories: [
-        {name: "Appearance", icon: "palette", aliases: ["motion"], description: "Colour, size, motion, wallpaper and the lock screen."},
-        {name: "Displays", icon: "monitor", description: "Resolution, refresh rate and scale for each screen."},
-        {name: "Bar", icon: "bar", description: "Put bar items in order, and choose how the bar looks."},
-        {name: "Control", icon: "sliders", aliases: ["control center"], description: "What the Control panel shows, and in which order."},
-        {name: "Desktop", icon: "widgets", aliases: ["widgets"], description: "Widgets on the desktop: which cards, their order and their corner."},
-        {name: "Shortcuts", icon: "keyboard", description: "Keyboard shortcuts and what they open."},
-        {name: "General", icon: "settings", description: "Time, units, search, the terminal and updates."},
-        {name: "Notifications", icon: "bell", description: "History, quiet hours and focus sessions."},
-        {name: "Sound", icon: "volume", aliases: ["audio"], description: "Volume limits and the player."},
-        {name: "Power", icon: "power", aliases: ["battery", "lid"], description: "Power modes, the lid and refresh rate."},
-        {name: "Capture", icon: "camera", description: "Screenshots and recordings, and where they go."},
-        {name: "AirDrop", icon: "airdrop", description: "Receiving from iPhones and Macs, and where files go."},
-        {name: "Activity", icon: "pulse", description: "Your private desktop history."},
-        {name: "Backup", icon: "folder", description: "Keep a copy of your settings or move them."},
-        {name: "Diagnostics", icon: "info", description: "The services behind your desktop."}
+        {name: "Appearance", group: "Look", icon: "palette", aliases: ["motion"], description: "Colour, size, motion, wallpaper and the lock screen."},
+        {name: "Displays", group: "Look", icon: "monitor", description: "Resolution, refresh rate and scale for each screen."},
+        {name: "Bar", group: "Look", icon: "bar", description: "Put bar items in order, and choose how the bar looks."},
+        {name: "Control", group: "Look", icon: "sliders", aliases: ["control center"], description: "What the Control panel shows, and in which order."},
+        {name: "Desktop", group: "Look", icon: "widgets", aliases: ["widgets"], description: "Widgets on the desktop: which cards, their order and their corner."},
+        {name: "Shortcuts", group: "System", icon: "keyboard", description: "Keyboard shortcuts and what they open."},
+        {name: "General", group: "System", icon: "settings", description: "Time, units, search, the terminal and updates."},
+        {name: "Notifications", group: "System", icon: "bell", description: "History, quiet hours and focus sessions."},
+        {name: "Sound", group: "System", icon: "volume", aliases: ["audio"], description: "Volume limits and the player."},
+        {name: "Power", group: "System", icon: "power", aliases: ["battery", "lid"], description: "Power modes, the lid and refresh rate."},
+        {name: "Capture", group: "Apps", icon: "camera", description: "Screenshots and recordings, and where they go."},
+        {name: "AirDrop", group: "Apps", icon: "airdrop", description: "Receiving from iPhones and Macs, and where files go."},
+        {name: "Activity", group: "Apps", icon: "pulse", description: "Your private desktop history."},
+        {name: "Backup", group: "Maintenance", icon: "folder", description: "Keep a copy of your settings or move them."},
+        {name: "Diagnostics", group: "Maintenance", icon: "info", description: "The services behind your desktop."}
     ]
     // The settings each page owns, for its reset button.
     readonly property var resetKeys: ({
@@ -307,9 +308,12 @@ FocusScope {
                             id: section
                             required property var modelData
                             required property int index
+                            readonly property bool groupStart: index === 0 || modelData.group !== root.categories[index - 1].group
                             text: modelData.name
                             selected: root.category === modelData.name
                             Layout.fillWidth: true
+                            // Room above for the group's name, which hangs over the key's top margin.
+                            Layout.topMargin: groupStart ? groupName.implicitHeight + (index === 0 ? 4 : 14) : 0
                             implicitHeight: Math.max(38, Theme.body + 24)
                             leftPadding: 10
                             rightPadding: 10
@@ -320,6 +324,17 @@ FocusScope {
                             // arrows, Home and End move between pages.
                             activeFocusOnTab: selected
                             onClicked: root.category = modelData.name
+                            C.Label {
+                                id: groupName
+                                visible: section.groupStart
+                                x: section.leftPadding
+                                y: -implicitHeight - 4
+                                text: section.modelData.group
+                                color: Theme.textDim
+                                font.pixelSize: Theme.caption
+                                font.weight: Font.DemiBold
+                                Accessible.ignored: true
+                            }
                             Keys.onRightPressed: root.enterPage()
                             Keys.onReturnPressed: root.enterPage()
                             Keys.onEnterPressed: root.enterPage()
