@@ -1059,8 +1059,9 @@ async def tray_owner(call, item_id, title=""):
                         "GetConnectionUnixProcessID", "s", [service])
     return pid
 
-async def quit_process(pid, proc=Path("/proc"), kill=os.kill, command=None, protected=()):
-    """Ask a tray app to exit: SIGTERM, or `flatpak kill` for a Flatpak (its D-Bus peer is a proxy)."""
+async def quit_process(pid, proc=Path("/proc"), kill=os.kill, command=None, protected=(), force=False):
+    """Ask a tray app to exit: SIGTERM (SIGKILL with `force`, for one that ignored it), or `flatpak kill` for a
+    Flatpak (its D-Bus peer is a proxy)."""
     if not isinstance(pid, int) or pid <= 1 or pid in (os.getpid(), os.getppid(), *protected):
         raise BackendError("unavailable", "This app can't be closed from here.")
     try:
@@ -1074,7 +1075,7 @@ async def quit_process(pid, proc=Path("/proc"), kill=os.kill, command=None, prot
         await (command or run)("flatpak", "kill", flatpak[1], timeout=5)
         return {"quit": flatpak[1]}
     try:
-        kill(pid, signal.SIGTERM)
+        kill(pid, signal.SIGKILL if force else signal.SIGTERM)
     except ProcessLookupError:
         raise BackendError("unavailable", "The app has already exited.") from None
     return {"quit": pid}
@@ -2692,8 +2693,17 @@ class Backend:
             await run("wl-copy", data=value.encode())
             return {"color": value}
         if method == "system.sample":
+            # "cpu" or "memory": the 30 busiest that way; "all": every process, with disk rates, for the Processes page.
             return await self.sysmon.sample(nvidia=p.get("nvidia") is True, history=p.get("history") is True,
-                                            processes=p.get("processes") if p.get("processes") in ("cpu", "memory") else None)
+                                            processes=p.get("processes") if p.get("processes") in ("cpu", "memory", "all") else None)
+        if method == "system.process":
+            pid, start = p.get("pid"), p.get("start")
+            if type(pid) is not int or type(start) is not int:
+                raise BackendError("invalid", "Choose a process.")
+            found = await asyncio.to_thread(self.sysmon.details, pid)
+            if not found or found["start"] != start:
+                raise BackendError("unavailable", "The process has already exited.")
+            return found
         if method == "system.end":
             pid, start = p.get("pid"), p.get("start")
             if type(pid) is not int or type(start) is not int:
@@ -2704,7 +2714,8 @@ class Backend:
                 raise BackendError("unavailable", "The process has already exited.")
             if pid in self.sysmon.lineage(os.getpid()) or found["name"] in sysmon.PROTECTED_PROCESSES:
                 raise BackendError("unavailable", "Ending this would end your session.")
-            return await quit_process(pid)
+            # force: SIGKILL, for a process that ignored the polite SIGTERM.
+            return await quit_process(pid, force=p.get("force") is True)
         if method == "capture.screenshot":
             async with self.capture_lock:
                 return await self.screenshot(p)

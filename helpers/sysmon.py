@@ -9,6 +9,7 @@ import asyncio
 import collections
 import os
 from pathlib import Path
+import pwd
 import time
 
 # Block devices that are not disks of their own: loop files, RAM disks, zram swap, optical and floppy drives,
@@ -97,6 +98,12 @@ class Sampler:
         self.cached_sensors = (None, None)
         # (time, {pid: (start, cpu ticks)}) from the last process list, for each process's CPU share since then.
         self.process_ticks = (None, {})
+        # {pid: (start, smoothed CPU share)}: each list's figure leans on the last one, so a second's noise doesn't
+        # flick a process up and down the list.
+        self.process_smooth = {}
+        # (time, {pid: (start, bytes read, bytes written)}) from the last full list, for each process's disk rates.
+        self.process_io = (None, {})
+        self.users = {}
         self.hz = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
         self.page = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
         self.lock = asyncio.Lock()
@@ -116,7 +123,9 @@ class Sampler:
                         and read(Path(device) / "power/runtime_status", "active") != "suspended":
                     gpu.update((await self.nvidia_values(now)).get(bus, {}))
             if processes:
-                result["processes"] = await asyncio.to_thread(self.processes, now, len(result["cpu"]["cores"]) or 1, processes)
+                every = processes == "all"
+                result["processes"] = await asyncio.to_thread(self.processes, now, len(result["cpu"]["cores"]) or 1,
+                                                              "cpu" if every else processes, None if every else 30, every)
             result["time"], result["recorded"] = self.record(now, result)
             if history:
                 result["history"] = {key: list(points) for key, points in self.history.items()}
@@ -242,16 +251,22 @@ class Sampler:
                 "load": averages, "processes": processes, "threads": threads, "temperature": sensors["cpu"]}
 
     # Processes
-    def processes(self, now, threads, sort="cpu", limit=30):
+    def processes(self, now, threads, sort="cpu", limit=30, every=False):
         """The busiest processes, by CPU since the last list or by resident memory: name, CPU as a share of the whole
         processor (so the rows add up to the CPU graph), memory, whether this user may end it, and whether it is one
         that must stay (the shell, its ancestors, the compositor). Kernel threads and zombies are left out. `start`
-        (clock ticks after boot) tells a pid apart from a later process that reuses the number."""
+        (clock ticks after boot) tells a pid apart from a later process that reuses the number. CPU is smoothed over
+        the last few lists. `every` lists them all (no limit), each with its parent, threads, state and user, and disk
+        rates for this user's own processes (`read` and `write` in bytes a second; None where the kernel won't say)."""
         before_time, before = self.process_ticks
         elapsed = now - before_time if before_time is not None else 0.0
         if not 0 < elapsed <= self.max_gap:
-            before = {}
-        uid, rows, ticks = os.getuid(), [], {}
+            before, self.process_smooth = {}, {}
+        io_time, io_before = self.process_io
+        io_elapsed = now - io_time if io_time is not None else 0.0
+        if not 0 < io_elapsed <= self.max_gap:
+            io_before = {}
+        uid, rows, ticks, smoothed, io_now = os.getuid(), [], {}, {}, {}
         try:
             entries = [entry for entry in os.scandir(self.proc) if entry.name.isdigit()]
         except OSError:
@@ -270,11 +285,34 @@ class Sampler:
             ticks[pid] = (start, used)
             previous = before.get(pid)
             share = 100.0 * (used - previous[1]) / self.hz / elapsed / threads if previous and previous[0] == start else 0.0
-            rows.append({"pid": pid, "start": start, "name": head.partition("(")[2], "cpu": round(max(0.0, min(100.0, share)), 1),
-                         "memory": int(fields[21]) * self.page, "own": owner == uid})
+            share = max(0.0, min(100.0, share))
+            # Half this reading, half the smoothed one before it: a burst still shows within a second or two.
+            last = self.process_smooth.get(pid)
+            if previous and last and last[0] == start:
+                share = 0.5 * share + 0.5 * last[1]
+            smoothed[pid] = (start, share)
+            row = {"pid": pid, "start": start, "name": head.partition("(")[2], "cpu": round(share, 1),
+                   "memory": int(fields[21]) * self.page, "own": owner == uid}
+            if every:
+                row.update(ppid=int(fields[1]), threads=int(fields[17]), state=fields[0], user=self.user(owner),
+                           read=None, write=None)
+                # Another user's counters aren't readable; the column shows a dash for those.
+                counters = self.io(entry.path) if owner == uid else None
+                if counters:
+                    io_now[pid] = (start, *counters)
+                    last_io = io_before.get(pid)
+                    if last_io and last_io[0] == start:
+                        row["read"] = max(0, round((counters[0] - last_io[1]) / io_elapsed))
+                        row["write"] = max(0, round((counters[1] - last_io[2]) / io_elapsed))
+                    else:
+                        row["read"] = row["write"] = 0
+            rows.append(row)
         self.process_ticks = (now, ticks)
+        self.process_smooth = smoothed
+        if every:
+            self.process_io = (now, io_now)
         rows.sort(key=lambda row: (-row["memory"], -row["cpu"]) if sort == "memory" else (-row["cpu"], -row["memory"]))
-        rows = rows[:limit]
+        rows = rows[:limit] if limit else rows
         kept = self.lineage(os.getpid())
         for row in rows:
             # The kernel cuts names at 15 characters; the program's own file name is whole.
@@ -292,6 +330,61 @@ class Sampler:
         if len(fields) < 22 or fields[0] == "Z":
             return None
         return {"start": int(fields[19]), "name": head.partition("(")[2]}
+
+    def io(self, path):
+        """A process's (bytes read, bytes written) from storage, or None when the kernel won't say."""
+        values = {}
+        for line in read(Path(path) / "io").splitlines():
+            key, _, value = line.partition(":")
+            if key in ("read_bytes", "write_bytes"):
+                try:
+                    values[key] = int(value)
+                except ValueError:
+                    return None
+        return (values["read_bytes"], values["write_bytes"]) if len(values) == 2 else None
+
+    def user(self, uid):
+        """A uid's login name, remembered; the number when it has none."""
+        if uid not in self.users:
+            try:
+                self.users[uid] = pwd.getpwuid(uid).pw_name
+            except KeyError:
+                self.users[uid] = str(uid)
+        return self.users[uid]
+
+    def details(self, pid):
+        """More about one process for the Processes page: its whole command line, program, owner, parent, state,
+        threads, nice value, how long ago it started (seconds) and its swap use. None once it has exited."""
+        base = self.proc / str(pid)
+        head, _, tail = read(base / "stat").rpartition(")")
+        fields = tail.split()
+        if len(fields) < 22 or fields[0] == "Z":
+            return None
+        try:
+            owner = base.stat().st_uid
+        except OSError:
+            return None
+        try:
+            command = (base / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace").strip()
+        except OSError:
+            command = ""
+        try:
+            program = os.readlink(base / "exe")
+        except OSError:
+            program = ""
+        swap = 0
+        for line in read(base / "status").splitlines():
+            if line.startswith("VmSwap:"):
+                try:
+                    swap = int(line.split()[1]) * 1024
+                except (IndexError, ValueError):
+                    pass
+        name, ppid = head.partition("(")[2], int(fields[1])
+        parent = self.process(ppid) if ppid > 0 else None
+        return {"pid": pid, "start": int(fields[19]), "name": name, "command": command[:4000] or "[" + name + "]",
+                "program": program, "user": self.user(owner), "own": owner == os.getuid(), "ppid": ppid,
+                "parent": parent["name"] if parent else "", "state": fields[0], "threads": int(fields[17]),
+                "nice": int(fields[16]), "age": max(0.0, round(self.uptime() - int(fields[19]) / self.hz, 1)), "swap": swap}
 
     def lineage(self, pid):
         """A process and every ancestor: for the helper, the shell and whatever started it."""

@@ -4,10 +4,15 @@ import "../core"
 import "../components" as C
 import "../core/format.js" as Format
 
-// Live system usage: CPU, memory, disks, network and GPUs on the left, the chosen device's graph and figures on the
-// right, and the busiest processes under them. The helper is sampled once a second (every two in power saver) while
-// this panel is open. The helper also keeps the graphs' last five minutes, sampled every two seconds (four in power
-// saver) while the panel is closed and not at all while locked, so the panel opens on them.
+// Live system usage. Usage: CPU, memory, disks, network and GPUs on the left, the chosen device's graph and figures on
+// the right, and the busiest processes under them. Processes (SystemProcesses.qml): every process in a table. The
+// helper is sampled once a second (every two in power saver) while this panel is open. The helper also keeps the
+// graphs' last five minutes, sampled every two seconds (four in power saver) while the panel is closed and not at all
+// while locked, so the panel opens on them.
+//
+// Process lists never jump: rows are keyed by process and slide to their places, CPU is smoothed by the helper, a row
+// only climbs past the one above when it leads clearly (stableOrder), and the order holds while the pointer is over a
+// list or an End waits for its second press.
 FocusScope {
     id: root
     readonly property string title: "System monitor"
@@ -16,7 +21,7 @@ FocusScope {
     // Uptime and process count beside the title; while the helper is away, why the numbers have stopped.
     readonly property string headerNote: error !== "" && sample ? "Not updating: " + error
         : sample ? "Up " + duration(sample.uptime) + " · " + sample.cpu.processes + " processes" : ""
-    readonly property Component headerTools: rangeTool
+    readonly property Component headerTools: viewTools
     property var sample: null
     // Graph series → [time, value] pairs, oldest first; appended to in place, with `revision` bumped for redraws.
     property var history: ({})
@@ -30,21 +35,49 @@ FocusScope {
     property bool waiting: false
     property int generation: 0
     property string error: ""
-    // Processes: the sort the helper lists them by, the one whose End was pressed once ("pid:start"), and the ones
-    // ended here, hidden until the helper stops listing them.
+    // "usage" (devices, graph, the busiest processes) or "processes" (every process).
+    property string view: "usage"
+    // Processes: the sort the Usage page lists them by; the End waiting for its second press ("pid:start", or
+    // "force:pid:start" for Force quit, "g:<name>" for a whole app); the process picked on the Processes page; and
+    // the ones sent away here (key → {at, force}), shown as ending until the helper stops listing them.
     property string processSort: "cpu"
     property string armed: ""
-    property var ended: []
+    property string picked: ""
+    property var ending: ({})
 
     Component {
-        id: rangeTool
-        C.Segmented {
-            fill: false
-            segmentHeight: 32
-            model: [{key: 60, text: "1 min", accessibleName: "Show the last minute"}, {key: 300, text: "5 min", accessibleName: "Show the last 5 minutes"}]
-            current: root.span
-            onActivated: key => ShellState.setSetting("systemWindow", key)
+        id: viewTools
+        RowLayout {
+            spacing: 8
+            C.Segmented {
+                visible: root.view === "usage"
+                fill: false
+                segmentHeight: 32
+                model: [{key: 60, text: "1 min", accessibleName: "Show the last minute"}, {key: 300, text: "5 min", accessibleName: "Show the last 5 minutes"}]
+                current: root.span
+                onActivated: key => ShellState.setSetting("systemWindow", key)
+            }
+            C.Segmented {
+                fill: false
+                segmentHeight: 32
+                model: [{key: "usage", text: "Usage"}, {key: "processes", text: "Processes", hint: "Every process · Ctrl+Tab"}]
+                current: root.view
+                onActivated: key => root.showView(key)
+            }
         }
+    }
+    function showView(name) {
+        if (view === name)
+            return;
+        view = name;
+        armed = "";
+        root.forceActiveFocus();
+        pollTimer.restart();
+    }
+    // Opens the Processes page on one process, from a row of the Usage page.
+    function openProcess(key) {
+        picked = key;
+        showView("processes");
     }
 
     function poll() {
@@ -60,7 +93,7 @@ FocusScope {
         const request = ++generation;
         // nvidia-smi keeps an NVIDIA card awake, so its usage is only asked for while that card is on screen.
         const nvidia = !!current && current.kind === "gpu" && current.item.vendor === "nvidia";
-        Backend.request("system.sample", {nvidia: nvidia, history: needsHistory, processes: processSort}, (result, failure) => {
+        Backend.request("system.sample", {nvidia: nvidia, history: needsHistory, processes: view === "processes" ? "all" : processSort}, (result, failure) => {
             if (request !== generation)
                 return;
             waiting = false;
@@ -120,12 +153,19 @@ FocusScope {
         }
         now = next.time;
         revision++;
-        // Forget ended processes once the helper no longer lists them.
-        if (ended.length && next.processes) {
-            const listed = next.processes.map(process => processKey(process));
-            ended = ended.filter(key => listed.indexOf(key) >= 0);
+        // Forget processes ended here once the helper no longer lists them.
+        if (next.processes && Object.keys(ending).length) {
+            const listed = {};
+            next.processes.forEach(process => listed[processKey(process)] = true);
+            const kept = {};
+            for (const key in ending)
+                if (listed[key])
+                    kept[key] = ending[key];
+            if (Object.keys(kept).length !== Object.keys(ending).length)
+                ending = kept;
         }
         sample = next;
+        arrangeTop();
     }
 
     function bytes(value) {
@@ -287,33 +327,152 @@ FocusScope {
     readonly property string graphCaption: !current ? "" : current.kind === "gpu" && current.item.vendor === "intel" && !known(current.item.usage)
         ? "Clock speed, share of its maximum" : ""
 
-    // The busiest processes, less the ones just ended here.
-    readonly property var processes: (sample && sample.processes || []).filter(process => ended.indexOf(processKey(process)) < 0)
+    // The listed processes, and each by its key ("pid:start": a reused pid is another process).
+    readonly property var processes: sample && sample.processes || []
+    readonly property var processMap: {
+        const map = {};
+        for (const process of processes)
+            map[processKey(process)] = process;
+        return map;
+    }
     function processKey(process) {
         return process ? process.pid + ":" + process.start : "";
     }
+    readonly property var ghost: ({pid: 0, start: 0, name: "", cpu: 0, memory: 0, own: false, protected: true})
     function sortBy(key) {
         if (processSort === key)
             return;
         processSort = key;
         armed = "";
+        arrangeTop(true);
         pollTimer.restart();
     }
-    // The first press asks "Sure?"; the second, on the same process, ends it.
-    function end(process) {
-        const key = processKey(process);
+
+    // Puts rows in order by `value`, highest first, starting from `previous` (their keys as last shown): a row only
+    // climbs past the one above it when it leads by `floor` and by a quarter, so near-ties keep their places instead
+    // of trading them every second. Newcomers start under the known rows, largest first, and climb from there.
+    function stableOrder(rows, keyOf, value, previous, floor) {
+        const rank = {};
+        previous.forEach((key, index) => rank[key] = index);
+        const list = rows.slice().sort((a, b) => {
+            const first = rank[keyOf(a)], second = rank[keyOf(b)];
+            if (first !== undefined && second !== undefined)
+                return first - second;
+            if (first !== undefined || second !== undefined)
+                return first !== undefined ? -1 : 1;
+            return value(b) - value(a);
+        });
+        for (let i = 1; i < list.length; i++) {
+            const row = list[i], amount = value(row);
+            let j = i;
+            while (j > 0) {
+                const above = value(list[j - 1]);
+                if (amount <= above + Math.max(floor, 0.25 * Math.max(amount, above)))
+                    break;
+                list[j] = list[j - 1];
+                j--;
+            }
+            list[j] = row;
+        }
+        return list;
+    }
+    // While a list is held: the rows as last shown, then any newcomers at the end.
+    function heldOrder(rows, keyOf, previous) {
+        const byKey = {};
+        rows.forEach(row => byKey[keyOf(row)] = row);
+        const order = previous.filter(key => byKey[key] !== undefined).map(key => byKey[key]);
+        const known = {};
+        previous.forEach(key => known[key] = true);
+        return order.concat(rows.filter(row => !known[keyOf(row)]));
+    }
+    // Brings a ListModel of {key} to `keys` with moves, inserts and removals, so views animate rows to their new
+    // places rather than rebuilding them. `model.keys` mirrors the model's order.
+    function syncModel(model, keys) {
+        const wanted = {};
+        keys.forEach(key => wanted[key] = true);
+        const shown = model.keys.slice();
+        for (let i = shown.length - 1; i >= 0; i--) {
+            if (!wanted[shown[i]]) {
+                model.remove(i);
+                shown.splice(i, 1);
+            }
+        }
+        for (let i = 0; i < keys.length; i++) {
+            if (shown[i] === keys[i])
+                continue;
+            const from = shown.indexOf(keys[i], i + 1);
+            if (from >= 0) {
+                model.move(from, i, 1);
+                shown.splice(from, 1);
+                shown.splice(i, 0, keys[i]);
+            } else {
+                model.insert(i, {key: keys[i]});
+                shown.splice(i, 0, keys[i]);
+            }
+        }
+        model.keys = shown;
+    }
+
+    // The Usage page's five busiest, in a stable order that holds while pointed at.
+    readonly property bool topHeld: topHover.hovered || armed !== ""
+    onTopHeldChanged: if (!topHeld) arrangeTop()
+    function arrangeTop(fresh) {
+        const rows = sample && sample.processes || [];
+        const previous = fresh ? [] : topModel.keys;
+        const value = processSort === "memory" ? row => row.memory : row => row.cpu;
+        const order = topHeld && !fresh ? heldOrder(rows, processKey, previous)
+                                        : stableOrder(rows, processKey, value, previous, processSort === "memory" ? 4194304 : 0.5);
+        syncModel(topModel, order.slice(0, 5).map(processKey));
+    }
+    ListModel {
+        id: topModel
+        property var keys: []
+    }
+
+    // Ending. The first press asks "Sure?"; the second, on the same process, sends it SIGTERM (SIGKILL for Force
+    // quit). The row then reads "Ending…"; one still listed after three seconds offers Force quit.
+    function end(process, force) {
+        const arm = (force ? "force:" : "") + processKey(process);
+        if (armed !== arm) {
+            armed = arm;
+            disarm.restart();
+            return;
+        }
+        armed = "";
+        send(process, force);
+    }
+    // Every member of an app group that may be ended, after one "Sure?".
+    function endAll(members, key) {
         if (armed !== key) {
             armed = key;
             disarm.restart();
             return;
         }
         armed = "";
-        ended = ended.concat([key]);
-        Backend.request("system.end", {pid: process.pid, start: process.start}, (result, failure) => {
-            // The helper says why (already gone, another user's); show the row again.
-            if (failure)
-                root.ended = root.ended.filter(entry => entry !== key);
+        members.filter(member => member.own && !member.protected).forEach(member => send(member, false));
+    }
+    function send(process, force) {
+        const key = processKey(process);
+        const marks = Object.assign({}, ending);
+        marks[key] = {at: Date.now(), force: !!force};
+        ending = marks;
+        Backend.request("system.end", {pid: process.pid, start: process.start, force: !!force}, (result, failure) => {
+            if (!failure)
+                return;
+            // The helper says why: already gone, another user's, part of the session.
+            ShellState.message(failure.message, "error");
+            if (!root)
+                return;
+            const left = Object.assign({}, root.ending);
+            delete left[key];
+            root.ending = left;
         }, {owner: root});
+    }
+    // Whether an End was sent but the process is still here after three seconds (bound to the sample's revision so
+    // it is checked again each second).
+    function lingering(key, revision) {
+        const mark = ending[key];
+        return !!mark && Date.now() - mark.at > 3000;
     }
     Timer {
         id: disarm
@@ -328,6 +487,16 @@ FocusScope {
         selected = devices[index].key;
     }
     Keys.onPressed: event => {
+        if (event.key === Qt.Key_Tab && (event.modifiers & Qt.ControlModifier)) {
+            showView(view === "usage" ? "processes" : "usage");
+            event.accepted = true;
+            return;
+        }
+        if (view === "processes") {
+            if (processesPage.item)
+                processesPage.item.handleKey(event);
+            return;
+        }
         if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
             move(event.key === Qt.Key_Down ? 1 : -1);
             event.accepted = true;
@@ -338,15 +507,27 @@ FocusScope {
     }
 
     C.EmptyState {
-        visible: root.devices.length === 0
+        visible: root.devices.length === 0 && root.view === "usage"
         anchors.fill: parent
         glyph: "gauge"
         title: root.error !== "" ? "System data is unavailable" : root.sample ? "Nothing to show" : !Backend.ready ? "Waiting for the desktop helper" : "Reading the system…"
         description: root.error !== "" ? root.error : root.sample ? "This system doesn't report processor, memory, disk or network use." : ""
     }
 
+    Loader {
+        id: processesPage
+        anchors.fill: parent
+        active: root.view === "processes"
+        visible: active
+        sourceComponent: Component {
+            SystemProcesses {
+                system: root
+            }
+        }
+    }
+
     RowLayout {
-        visible: root.devices.length > 0
+        visible: root.devices.length > 0 && root.view === "usage"
         anchors.fill: parent
         spacing: 10
 
@@ -648,10 +829,11 @@ FocusScope {
                 }
             }
 
-            // Processes, busiest first by CPU or memory; End asks "Sure?" before it sends the process away.
+            // The five busiest by CPU or memory. Rows are keyed by process and slide to new places; the order holds
+            // while the pointer is over them. A row opens it on the Processes page; End asks "Sure?" first.
             C.Card {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 208
+                Layout.preferredHeight: 214
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 12
@@ -665,7 +847,27 @@ FocusScope {
                         Layout.leftMargin: 6
                         Layout.rightMargin: 6
                         spacing: 12
-                        C.Label { text: "Processes"; font.pixelSize: Theme.body; font.weight: 650; Layout.fillWidth: true }
+                        C.Label { text: "Processes"; font.pixelSize: Theme.body; font.weight: 650; elide: Text.ElideNone }
+                        C.Button {
+                            text: "All processes ›"
+                            flat: true
+                            labelSize: Theme.small
+                            implicitHeight: 24
+                            padding: 6
+                            foreground: hovered || visualFocus ? Theme.text : Theme.textDim
+                            hint: "Every process, to search, group and end · Ctrl+Tab"
+                            onClicked: root.showView("processes")
+                        }
+                        // The order holds while pointed at, so a row stays put under the pointer.
+                        C.Label {
+                            text: "Order held"
+                            opacity: root.topHeld ? 1 : 0
+                            color: Theme.textFaint
+                            font.pixelSize: Theme.caption
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignRight
+                            Behavior on opacity { NumberAnimation { duration: Theme.fast } }
+                        }
                         Repeater {
                             model: [{key: "cpu", text: "CPU"}, {key: "memory", text: "Memory"}]
                             C.Button {
@@ -694,25 +896,54 @@ FocusScope {
                         }
                         Item { Layout.preferredWidth: 74 }
                     }
-                    Repeater {
-                        // Rows by position: each reads the process now in its place, so a new sample updates it in place.
-                        model: Math.min(5, root.processes.length)
-                        Rectangle {
+                    ListView {
+                        id: topList
+                        visible: topModel.count > 0
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        interactive: false
+                        clip: true
+                        spacing: 2
+                        model: topModel
+                        HoverHandler {
+                            id: topHover
+                        }
+                        // Rows slide to their new places; the ones that leave or arrive fade.
+                        move: Transition {
+                            NumberAnimation { properties: "y"; duration: Theme.reduced ? 0 : Theme.lowPower ? 140 : 240; easing.type: Easing.OutCubic }
+                        }
+                        displaced: Transition {
+                            NumberAnimation { properties: "y"; duration: Theme.reduced ? 0 : Theme.lowPower ? 140 : 240; easing.type: Easing.OutCubic }
+                        }
+                        add: Transition {
+                            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.reduced ? 0 : Theme.fast }
+                        }
+                        delegate: Rectangle {
                             id: processRow
+                            required property string key
                             required property int index
-                            readonly property var process: root.processes[index] || ({pid: 0, start: 0, name: "", cpu: 0, memory: 0, own: false, protected: true})
-                            readonly property bool sure: root.armed !== "" && root.armed === root.processKey(process)
+                            readonly property var process: root.processMap[key] || root.ghost
+                            readonly property bool sure: root.armed === key
                             readonly property bool endable: process.own && !process.protected
+                            readonly property bool going: !!root.ending[key]
                             // End shows on the row under the pointer (or with the key focused, or armed), so five
                             // keys don't stack down the list; rows that can't be ended say why in its place.
-                            readonly property bool showsEnd: rowHover.hovered || endKey.visualFocus || sure
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 30
-                            HoverHandler {
-                                id: rowHover
-                            }
+                            readonly property bool showsEnd: processArea.containsMouse || endKey.visualFocus || sure
+                            width: topList.width
+                            height: 30
                             radius: 8
-                            color: index % 2 === 0 ? Theme.moduleAlt : "transparent"
+                            color: processArea.containsMouse ? Theme.mix(Theme.module, Theme.text, 0.05) : "transparent"
+                            opacity: going ? 0.5 : 1
+                            Behavior on color { ColorAnimation { duration: Theme.fast } }
+                            Accessible.role: Accessible.ListItem
+                            Accessible.name: process.name + ", " + process.cpu.toFixed(1) + "% CPU, " + root.bytes(process.memory)
+                            MouseArea {
+                                id: processArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.openProcess(processRow.key)
+                            }
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: 6
@@ -731,12 +962,16 @@ FocusScope {
                                         color: Theme.textSecondary
                                     }
                                 }
-                                C.Label { text: processRow.process.name; font.pixelSize: Theme.label; Layout.fillWidth: true }
+                                C.Label {
+                                    text: processRow.process.name + (processRow.going ? " · ending…" : "")
+                                    font.pixelSize: Theme.label
+                                    Layout.fillWidth: true
+                                }
                                 C.Label {
                                     text: processRow.process.cpu.toFixed(1) + "%"
                                     font.pixelSize: Theme.label
                                     font.features: ({"tnum": 1})
-                                    color: processRow.index === 0 && root.processSort === "cpu" ? Theme.accent : Theme.textSecondary
+                                    color: Theme.textSecondary
                                     horizontalAlignment: Text.AlignRight
                                     Layout.preferredWidth: 70
                                 }
@@ -744,7 +979,7 @@ FocusScope {
                                     text: root.bytes(processRow.process.memory)
                                     font.pixelSize: Theme.label
                                     font.features: ({"tnum": 1})
-                                    color: processRow.index === 0 && root.processSort === "memory" ? Theme.accent : Theme.textSecondary
+                                    color: Theme.textSecondary
                                     horizontalAlignment: Text.AlignRight
                                     Layout.preferredWidth: 70
                                 }
@@ -761,26 +996,24 @@ FocusScope {
                                 C.Button {
                                     id: endKey
                                     visible: processRow.endable
-                                    opacity: processRow.showsEnd ? 1 : 0
+                                    opacity: processRow.showsEnd && !processRow.going ? 1 : 0
+                                    enabled: !processRow.going
                                     Behavior on opacity { NumberAnimation { duration: Theme.fast } }
                                     text: processRow.sure ? "Sure?" : "End"
-                                    enabled: processRow.endable
                                     labelSize: Theme.small
                                     implicitHeight: 24
                                     cornerRadius: 7
                                     padding: 0
-                                    hint: !processRow.process.own ? "Belongs to another user" : processRow.process.protected ? "Ending this would end your session" : ""
-                                    foreground: !enabled ? Theme.textFaint : processRow.sure ? Theme.dangerText : Theme.text
+                                    foreground: processRow.sure ? Theme.dangerText : Theme.text
                                     Accessible.name: (processRow.sure ? "Sure? End " : "End ") + processRow.process.name
                                     Layout.preferredWidth: 74
-                                    onClicked: root.end(processRow.process)
+                                    onClicked: root.end(processRow.process, false)
                                     background: Rectangle {
                                         radius: 7
-                                        color: !endKey.enabled ? Theme.module : processRow.sure ? Theme.tint(Theme.danger, 0.18)
-                                             : endKey.hovered || endKey.visualFocus ? Theme.keyHover : Theme.key
+                                        color: processRow.sure ? Theme.tint(Theme.danger, 0.18) : endKey.hovered || endKey.visualFocus ? Theme.keyHover : Theme.key
                                         Behavior on color { ColorAnimation { duration: Theme.fast } }
                                         C.Raise {
-                                            shown: endKey.enabled && !processRow.sure
+                                            shown: !processRow.sure
                                             resting: true
                                             sunk: endKey.sunk
                                         }
@@ -790,14 +1023,17 @@ FocusScope {
                         }
                     }
                     C.Label {
-                        visible: root.processes.length === 0
+                        visible: topModel.count === 0
                         text: root.sample ? "Reading processes…" : ""
                         font.pixelSize: Theme.label
                         color: Theme.textDim
                         Layout.leftMargin: 6
                         Layout.topMargin: 6
                     }
-                    Item { Layout.fillHeight: true }
+                    Item {
+                        visible: topModel.count === 0
+                        Layout.fillHeight: true
+                    }
                 }
             }
         }
