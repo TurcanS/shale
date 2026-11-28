@@ -37,6 +37,8 @@ FocusScope {
     readonly property bool loading: online ? onlineLoading : localLoading
     readonly property bool applying: ShellState.wallpaperBusy || ShellState.wallpaperDownloading
     property string error: ""
+    // The swatch under the pointer, as "Accent · #ff8a3d", shown in place of the file line.
+    property string swatchNote: ""
     property string directory: ""
     // The helper lists at most 500 local wallpapers; set to that count when it stopped short.
     property int listedCount: 0
@@ -632,6 +634,9 @@ FocusScope {
                     text: {
                         if (problem)
                             return problem;
+                        // A swatch under the pointer names itself here: what the wallpaper would colour, and its hex.
+                        if (root.swatchNote !== "")
+                            return root.swatchNote;
                         if (!root.current)
                             return root.online ? root.sourceName : "Local collection";
                         const parts = root.online ? [root.current.resolution, root.current.path ? "Saved locally" : root.sourceName] : [root.current.file];
@@ -648,15 +653,27 @@ FocusScope {
             Repeater {
                 model: root.currentSwatches
                 Rectangle {
+                    id: swatch
                     required property var modelData
+                    readonly property string note: modelData.role + " · " + Palette.hex(modelData.color)
                     implicitWidth: 14
                     implicitHeight: 14
                     radius: 7
                     color: modelData.color
                     border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.12)
+                    border.color: swatchHover.hovered ? Theme.textSecondary : Qt.rgba(1, 1, 1, 0.12)
                     Accessible.role: Accessible.StaticText
                     Accessible.name: modelData.role + " " + Palette.hex(modelData.color)
+                    HoverHandler {
+                        id: swatchHover
+                        margin: 4
+                        onHoveredChanged: {
+                            if (hovered)
+                                root.swatchNote = swatch.note;
+                            else if (root.swatchNote === swatch.note)
+                                root.swatchNote = "";
+                        }
+                    }
                 }
             }
             C.Button {
@@ -684,7 +701,36 @@ FocusScope {
                 enabled: !root.onlineLoading && !root.applying
                 onClicked: root.searchOnline(false)
             }
+            // The wallpaper in use says so as a raised chip with a check, rather than as a key that seems not to work.
+            Rectangle {
+                id: inUse
+                visible: root.isCurrent && !root.applying
+                implicitWidth: inUseRow.implicitWidth + 24
+                implicitHeight: 32
+                radius: height / 2
+                color: Theme.raised
+                Accessible.role: Accessible.StaticText
+                Accessible.name: "In use"
+                C.Raise {}
+                RowLayout {
+                    id: inUseRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    C.Icon {
+                        name: "check"
+                        size: 14
+                        color: root.previewAccent
+                    }
+                    C.Label {
+                        text: "In use"
+                        font.pixelSize: Theme.label
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideNone
+                    }
+                }
+            }
             C.Button {
+                visible: !inUse.visible
                 text: ShellState.wallpaperDownloading ? "Saving…" : ShellState.wallpaperBusy ? "Applying…" : root.isCurrent ? "In use" : root.current && root.current.remote && !root.current.path ? "Save and use" : "Use"
                 accent: !!root.current && !root.isCurrent
                 implicitHeight: 40
