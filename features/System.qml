@@ -236,12 +236,17 @@ FocusScope {
         const s = sample, c = current;
         if (!s || !c)
             return [];
+        // hwmon's own names ("acpi_fan 1", "fan2") read as plain words; anything more specific is kept as it is.
+        function fanLabel(label) {
+            const match = /^(?:acpi[\s_-]*)?fan[\s_-]*(\d*)$/i.exec((label || "").trim());
+            return !match ? label : !match[1] || match[1] === "1" ? "Fan" : "Fan " + match[1];
+        }
         if (c.kind === "cpu")
             return [{label: "Utilisation", value: percent(s.cpu.usage), note: s.cpu.threads + " threads running"},
                     {label: "Speed", value: s.cpu.frequency ? (s.cpu.frequency / 1000).toFixed(2) + " GHz" : "–", note: baseClock(s.cpu.model)},
                     {label: "Temperature", value: temperature(s.cpu.temperature), note: known(s.cpu.temperature) ? "package" : ""},
                     {label: "Load", value: s.cpu.load[0].toFixed(2), note: s.cpu.load[1].toFixed(2) + " · " + s.cpu.load[2].toFixed(2)}]
-                .concat(s.fans.map(fan => ({label: fan.label, value: fan.rpm > 0 ? fan.rpm + " rpm" : "Stopped", note: fan.rpm > 0 ? "" : "quiet at this load"})));
+                .concat(s.fans.map(fan => ({label: fanLabel(fan.label), value: fan.rpm > 0 ? fan.rpm + " rpm" : "Stopped", note: fan.rpm > 0 ? "" : "quiet at this load"})));
         if (c.kind === "memory")
             return [{label: "In use", value: bytes(s.memory.used), note: percent(100 * s.memory.used / s.memory.total)},
                     {label: "Available", value: bytes(s.memory.free)},
@@ -698,8 +703,14 @@ FocusScope {
                             readonly property var process: root.processes[index] || ({pid: 0, start: 0, name: "", cpu: 0, memory: 0, own: false, protected: true})
                             readonly property bool sure: root.armed !== "" && root.armed === root.processKey(process)
                             readonly property bool endable: process.own && !process.protected
+                            // End shows on the row under the pointer (or with the key focused, or armed), so five
+                            // keys don't stack down the list; rows that can't be ended say why in its place.
+                            readonly property bool showsEnd: rowHover.hovered || endKey.visualFocus || sure
                             Layout.fillWidth: true
                             Layout.preferredHeight: 30
+                            HoverHandler {
+                                id: rowHover
+                            }
                             radius: 8
                             color: index % 2 === 0 ? Theme.moduleAlt : "transparent"
                             RowLayout {
@@ -737,8 +748,21 @@ FocusScope {
                                     horizontalAlignment: Text.AlignRight
                                     Layout.preferredWidth: 70
                                 }
+                                C.Label {
+                                    visible: !processRow.endable
+                                    opacity: processRow.showsEnd ? 1 : 0
+                                    text: processRow.process.own ? "Protected" : "Not yours"
+                                    color: Theme.textFaint
+                                    font.pixelSize: Theme.small
+                                    horizontalAlignment: Text.AlignHCenter
+                                    Layout.preferredWidth: 74
+                                    Behavior on opacity { NumberAnimation { duration: Theme.fast } }
+                                }
                                 C.Button {
                                     id: endKey
+                                    visible: processRow.endable
+                                    opacity: processRow.showsEnd ? 1 : 0
+                                    Behavior on opacity { NumberAnimation { duration: Theme.fast } }
                                     text: processRow.sure ? "Sure?" : "End"
                                     enabled: processRow.endable
                                     labelSize: Theme.small
