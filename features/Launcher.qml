@@ -739,6 +739,14 @@ FocusScope {
             Layout.fillHeight: true
             Layout.topMargin: 6
             // Rows reach 8 px from the case edge, so their text lines up with the field above.
+            C.EdgeFade {
+                z: 1
+                x: list.x
+                width: list.width
+                anchors.bottom: parent.bottom
+                visible: list.visible && list.contentHeight > list.height + 1 && !list.atYEnd
+                flickable: list
+            }
             ListView {
                 id: list
                 x: -6
@@ -978,19 +986,19 @@ FocusScope {
                         }
                     }
                 }
-                // Each prefix starts that search when clicked.
+                // The prefixes on an empty query, each a keycap and a word; clicking one types it.
                 Row {
                     visible: root.mode === "apps" && root.query === ""
-                    spacing: 0
+                    spacing: 10
                     Repeater {
-                        model: [{prefix: "=", text: "= sums", label: "Calculate"}, {prefix: "?", text: "? web", label: "Web"}, {prefix: "/", text: "/ files", label: "Files"},
-                                {prefix: ":", text: ": emoji", label: "Emoji"}, {prefix: ">", text: "> run", label: "Run"}]
-                            .concat(root.noteShown ? [{prefix: "note ", text: "note …", label: "Add to the note"}] : [])
+                        model: [{prefix: "=", key: "=", text: "Sum", label: "Calculate"}, {prefix: "?", key: "?", text: "Web", label: "Search the web"},
+                                {prefix: "/", key: "/", text: "Files", label: "Files"}, {prefix: ":", key: ":", text: "Emoji", label: "Emoji"},
+                                {prefix: ">", key: ">", text: "Run", label: "Run a command"}]
+                            .concat(root.noteShown ? [{prefix: "note ", key: "note", text: "Note", label: "Add to the note"}] : [])
                         AbstractButton {
                             id: prefixButton
                             required property var modelData
-                            required property int index
-                            implicitWidth: prefixLabel.implicitWidth
+                            implicitWidth: prefixRow.implicitWidth
                             implicitHeight: 24
                             hoverEnabled: true
                             focusPolicy: Qt.NoFocus
@@ -1000,13 +1008,23 @@ FocusScope {
                                 search.forceActiveFocus();
                             }
                             contentItem: Item {}
-                            C.Label {
-                                id: prefixLabel
+                            Row {
+                                id: prefixRow
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: (prefixButton.index > 0 ? " · " : "") + prefixButton.modelData.text
-                                color: prefixButton.hovered ? Theme.text : Theme.textDim
-                                font.pixelSize: Theme.small
-                                elide: Text.ElideNone
+                                spacing: 5
+                                C.KeyHint {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: prefixButton.modelData.key
+                                    mono: prefixButton.modelData.key.length === 1
+                                    textColor: prefixButton.hovered ? Theme.text : Theme.textSecondary
+                                }
+                                C.Label {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: prefixButton.modelData.text
+                                    color: prefixButton.hovered ? Theme.text : Theme.textDim
+                                    font.pixelSize: Theme.small
+                                    elide: Text.ElideNone
+                                }
                             }
                         }
                     }
@@ -1022,8 +1040,9 @@ FocusScope {
                     visible: !(root.mode === "emoji" && !!root.current)
                     Layout.fillWidth: true
                 }
+                // Not on an empty query: there it would count suggestions, and the prefixes need the room.
                 C.Label {
-                    visible: !root.calculatorQuery && (root.mode !== "web")
+                    visible: !root.calculatorQuery && root.mode !== "web" && !(root.mode === "apps" && root.query === "")
                     text: root.view.count + (root.view.count === 1 ? " result" : " results")
                     color: Theme.textDim
                     font.pixelSize: Theme.small
