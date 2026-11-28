@@ -350,8 +350,11 @@ FocusScope {
 
     // Puts rows in order by `value`, highest first, starting from `previous` (their keys as last shown): a row only
     // climbs past the one above it when it leads by `floor` and by a quarter, so near-ties keep their places instead
-    // of trading them every second. Newcomers start under the known rows, largest first, and climb from there.
+    // of trading them every second. Newcomers start under the known rows, largest first, and climb from there. Every
+    // tenth sample settles the order with almost no slack, so small differences still come right, once in a while.
     function stableOrder(rows, keyOf, value, previous, floor) {
+        const settling = revision % 10 === 0;
+        const share = settling ? 0.02 : 0.25, least = settling ? floor / 10 : floor;
         const rank = {};
         previous.forEach((key, index) => rank[key] = index);
         const list = rows.slice().sort((a, b) => {
@@ -367,7 +370,7 @@ FocusScope {
             let j = i;
             while (j > 0) {
                 const above = value(list[j - 1]);
-                if (amount <= above + Math.max(floor, 0.25 * Math.max(amount, above)))
+                if (amount <= above + Math.max(least, share * Math.max(amount, above)))
                     break;
                 list[j] = list[j - 1];
                 j--;
