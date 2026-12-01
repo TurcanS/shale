@@ -9,7 +9,7 @@ RowLayout {
     required property var bar
     // How many apps get their own icon; the rest open from the tray page. Narrow bars show none.
     readonly property int count: {
-        const chosen = ShellState.setting("trayIcons", -1);
+        const chosen = ShellState.setting("trayIcons");
         return bar.width <= 1100 ? 0 : chosen >= 0 ? chosen : bar.width > 1700 ? 3 : 2;
     }
     readonly property bool shown: Services.trayItems.length > 0

@@ -59,7 +59,7 @@ Item {
                 readonly property rect digits: timeMetrics.font.family !== "" ? timeMetrics.tightBoundingRect("0123456789") : Qt.rect(0, 0, 0, 0)
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Math.round(parent.height / 2 + digits.height / 2 - baselineOffset)
-                text: Qt.formatDateTime(clock.date, ShellState.setting("clock24h", true) ? "HH:mm" : "h:mm")
+                text: Qt.formatDateTime(clock.date, ShellState.setting("clock24h") ? "HH:mm" : "h:mm")
                 font.pixelSize: 168
                 font.weight: Font.DemiBold
                 font.letterSpacing: -6.7

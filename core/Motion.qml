@@ -8,7 +8,7 @@ import QtQuick
 // power saver or Reduce effects fall back to Calm.
 QtObject {
     id: root
-    readonly property string chosen: ShellState.setting("motion", "lively")
+    readonly property string chosen: ShellState.setting("motion")
     readonly property string style: Theme.reduced ? "reduced" : Theme.lowPower ? "calm"
                                   : ["calm", "lively", "playful"].indexOf(chosen) >= 0 ? chosen : "lively"
     readonly property bool reduced: style === "reduced"

@@ -13,7 +13,7 @@ WidgetsCard {
     property date now: new Date()
     // False while the card is hidden; nothing is requested then.
     property bool live: false
-    readonly property var location: ShellState.setting("weatherLocation", {})
+    readonly property var location: ShellState.setting("weatherLocation")
     readonly property bool hasLocation: !!location && !!location.name
     readonly property var weather: Weather.forecast
     readonly property var current: weather && weather.current ? weather.current : null

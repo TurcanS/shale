@@ -26,7 +26,7 @@ Singleton {
     property var doctor: null
     property bool checking: false
     readonly property string home: Quickshell.env("HOME") || ""
-    readonly property string folder: ShellState.setting("airdropFolder", "~/Downloads/AirDrop")
+    readonly property string folder: ShellState.setting("airdropFolder")
     readonly property string folderPath: folder.startsWith("~/") ? home + folder.slice(1) : folder
     // A hidden way to try the panel without a radio: SHALE_AIRDROP_PEER=[::1]:PORT sends to that receiver, and
     // SHALE_AIRDROP_BIND=::1 receives there (the command's own loopback test mode).
@@ -133,7 +133,7 @@ Singleton {
         restartReceiver();
     }
     function toggleVisible() {
-        setMode(mode === "visible" ? (ShellState.setting("airdropMode", "off") === "background" ? "background" : "off") : "visible");
+        setMode(mode === "visible" ? (ShellState.setting("airdropMode") === "background" ? "background" : "off") : "visible");
     }
     function extend() {
         if (mode === "visible")
@@ -142,7 +142,7 @@ Singleton {
     property string resumeMode: ""
     property string startMode: ""
     // Asking, the time to answer and the folder are given when the receiver starts; a change starts it again.
-    readonly property string receiverSettings: [ShellState.setting("airdropAsk", "ask"), ShellState.setting("airdropTimeout", 60), folderPath].join("|")
+    readonly property string receiverSettings: [ShellState.setting("airdropAsk"), ShellState.setting("airdropTimeout"), folderPath].join("|")
     onReceiverSettingsChanged: if (receiver.running && !receiver.stopping && countPending === 0 && !incomingNow)
         restartReceiver()
     function restartReceiver() {
@@ -156,8 +156,8 @@ Singleton {
         const args = [command, "--json", kind];
         if (kind === "receive" && devBind)
             args.push("--no-link", "--bind", devBind, "--port", Quickshell.env("SHALE_AIRDROP_PORT") || "0");
-        if (ShellState.setting("airdropAsk", "ask") === "ask")
-            args.push("--ask", "--ask-timeout", String(ShellState.setting("airdropTimeout", 60)));
+        if (ShellState.setting("airdropAsk") === "ask")
+            args.push("--ask", "--ask-timeout", String(ShellState.setting("airdropTimeout")));
         args.push("--download-dir", folderPath);
         return args;
     }
@@ -178,7 +178,7 @@ Singleton {
             root.visibleLeft = Math.max(0, Math.round((root.visibleUntil - Date.now()) / 1000));
             // Not in the middle of a question or a transfer: it ends right after.
             if (root.visibleLeft === 0 && root.countPending === 0 && !root.incomingNow)
-                root.setMode(ShellState.setting("airdropMode", "off") === "background" ? "background" : "off", false);
+                root.setMode(ShellState.setting("airdropMode") === "background" ? "background" : "off", false);
         }
     }
 
@@ -799,7 +799,7 @@ Singleton {
         if (started || !available || !ShellState.settings.version)
             return;
         started = true;
-        if (ShellState.setting("airdropMode", "off") === "background")
+        if (ShellState.setting("airdropMode") === "background")
             setMode("background", false);
     }
     property Connections settingsLoaded: Connections {

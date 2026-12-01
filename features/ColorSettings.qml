@@ -9,8 +9,8 @@ ColumnLayout {
     id: root
     spacing: 8
     property string error: ""
-    readonly property bool fromWallpaper: ShellState.setting("accentFromWallpaper", false)
-    readonly property string accentColor: ShellState.setting("accentColor", Theme.defaultAccent).toLowerCase()
+    readonly property bool fromWallpaper: ShellState.setting("accentFromWallpaper")
+    readonly property string accentColor: ShellState.setting("accentColor").toLowerCase()
     // Picking an accent by hand ends wallpaper matching.
     function setAccent(value) {
         if (fromWallpaper)
@@ -23,11 +23,11 @@ ColumnLayout {
             return;
         if (enabled) {
             // Remember the hand-picked accent so turning matching off restores it.
-            ShellState.setSetting("accentManual", ShellState.setting("accentColor", Theme.defaultAccent));
+            ShellState.setSetting("accentManual", ShellState.setting("accentColor"));
             ShellState.setSetting("accentFromWallpaper", true);
         } else {
             ShellState.setSetting("accentFromWallpaper", false);
-            ShellState.setSetting("accentColor", ShellState.setting("accentManual", Theme.defaultAccent));
+            ShellState.setSetting("accentColor", ShellState.setting("accentManual"));
         }
         error = "";
     }
@@ -73,7 +73,7 @@ ColumnLayout {
             implicitHeight: 28
             labelSize: Theme.small
             foreground: enabled ? (hovered || visualFocus ? Theme.text : Theme.textDim) : Theme.textFaint
-            enabled: root.fromWallpaper || root.accentColor !== Theme.defaultAccent || ShellState.setting("surfaceTone", "charcoal") !== "charcoal"
+            enabled: root.fromWallpaper || root.accentColor !== Theme.defaultAccent || ShellState.setting("surfaceTone") !== "charcoal"
             onClicked: {
                 root.setAccent(Theme.defaultAccent);
                 ShellState.setSetting("surfaceTone", "charcoal");
@@ -162,7 +162,7 @@ ColumnLayout {
                 implicitHeight: 32
                 font.family: Theme.mono
                 font.pixelSize: Theme.small
-                text: ShellState.setting("accentColor", Theme.defaultAccent)
+                text: ShellState.setting("accentColor")
                 placeholderText: "#RRGGBB"
                 Accessible.name: "Custom accent colour"
                 maximumLength: 7
@@ -179,7 +179,7 @@ ColumnLayout {
             label: "Surface"
             description: "The tone of every panel"
             model: root.tones.map(tone => ({key: tone.key, text: tone.name}))
-            current: ShellState.setting("surfaceTone", "charcoal")
+            current: ShellState.setting("surfaceTone")
             onActivated: key => ShellState.setSetting("surfaceTone", key)
         }
     }

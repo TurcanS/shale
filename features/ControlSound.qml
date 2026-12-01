@@ -112,7 +112,7 @@ ColumnLayout {
                             tag: Theme.accent
                             fillColor: Theme.accent
                             value: control.level(Services.output)
-                            maximum: ShellState.setting("amplification", false) ? 1.5 : 1
+                            maximum: ShellState.setting("amplification") ? 1.5 : 1
                             muted: Services.muted
                             meter: control.outputMeter.level
                             pan: control.balance(Services.output)

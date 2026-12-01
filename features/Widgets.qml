@@ -13,8 +13,8 @@ PanelWindow {
     id: root
     required property string outputName
     // The shown parts, in order (core/parts.js lists them, with their card files and widths).
-    readonly property var cards: Parts.clean(ShellState.setting("widgetCards", Parts.defaults))
-    readonly property string corner: ShellState.setting("widgetCorner", "bottom-left")
+    readonly property var cards: Parts.clean(ShellState.setting("widgetCards"))
+    readonly property string corner: ShellState.setting("widgetCorner")
     readonly property bool atTop: corner.startsWith("top")
     readonly property bool atLeft: corner.endsWith("left")
     readonly property var monitor: Services.workspaces.find(w => w.monitor && w.monitor.name === root.outputName && w.active)

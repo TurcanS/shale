@@ -8,7 +8,7 @@ BarKey {
     // The bar this item is on: its screen, layout, weather and helpers.
     required property var bar
     readonly property int count: Services.notifications.length
-    readonly property bool dnd: ShellState.setting("dnd", false) || ShellState.quietNow
+    readonly property bool dnd: ShellState.setting("dnd") || ShellState.quietNow
     implicitWidth: 32
     // Do not disturb swaps the bell so suppressed popups are never a surprise.
     glyph: dnd ? "bell-off" : "bell"

@@ -10,7 +10,7 @@ Item {
     Loader {
         anchors.fill: parent
         focus: true
-        sourceComponent: ShellState.setting("lockStyle", "particles") === "classic" ? classic : particles
+        sourceComponent: ShellState.setting("lockStyle") === "classic" ? classic : particles
     }
     Component {
         id: particles

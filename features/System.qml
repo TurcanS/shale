@@ -28,7 +28,7 @@ FocusScope {
     property int revision: 0
     property real now: 0
     readonly property int window: 300
-    readonly property int span: ShellState.setting("systemWindow", 60) === 300 ? 300 : 60
+    readonly property int span: ShellState.setting("systemWindow") === 300 ? 300 : 60
     // The first sample brings the helper's history; later ones add a point each.
     property bool needsHistory: true
     property string selected: "cpu"

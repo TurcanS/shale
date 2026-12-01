@@ -11,7 +11,7 @@ BarStatusPart {
     readonly property bool low: !Services.batteryCharging && Services.onBattery && Services.batteryPercent <= 20
     // Low charge always shows its number, even when the percentage is turned off.
     readonly property bool percent: {
-        const choice = ShellState.setting("batteryPercent", "auto");
+        const choice = ShellState.setting("batteryPercent");
         return low || choice === "always" || (choice === "auto" && !bar.compact);
     }
     readonly property color level: tone === "danger" ? Theme.danger : tone === "warning" ? Theme.warning : Theme.text

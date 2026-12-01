@@ -24,7 +24,7 @@ ColumnLayout {
             label: "Panel size"
             description: "How large panels are drawn"
             model: [80, 85, 90, 100].map(size => ({key: size, text: size + "%"}))
-            current: ShellState.setting("panelSize", 85)
+            current: ShellState.setting("panelSize")
             onActivated: key => ShellState.setSetting("panelSize", key)
         }
     }
@@ -37,7 +37,7 @@ ColumnLayout {
             description: Theme.reduced ? "Reduce motion is on" : Theme.lowPower ? "Calm while effects are reduced" : "How much panels and controls move"
             model: [{key: "calm", text: "Calm", hint: "Short rises and fades"}, {key: "lively", text: "Lively", hint: "Drawers, flips and scope lines"},
                     {key: "playful", text: "Playful", hint: "The same, turned up"}]
-            current: ShellState.setting("motion", "lively")
+            current: ShellState.setting("motion")
             onActivated: key => ShellState.setSetting("motion", key)
         }
         C.SettingToggle {
@@ -54,13 +54,11 @@ ColumnLayout {
             text: "Window preview snapshots"
             description: "Pictures of windows in Pages"
             key: "windowPreviews"
-            fallback: true
         }
         C.SettingToggle {
             text: "Music visualizer"
             description: "In the bar and on the Player"
             key: "visualizer"
-            fallback: true
         }
     }
     C.SectionHeader { text: "Wallpaper" }
@@ -69,7 +67,6 @@ ColumnLayout {
             label: "Wallpaper folder"
             note: "Where Wallpapers looks for pictures"
             key: "wallpaperDirectory"
-            fallback: "~/Pictures/Wallpapers"
         }
         C.ChoiceRow {
             settingKey: "wallpaperFit"
@@ -79,7 +76,7 @@ ColumnLayout {
             description: "When a picture's shape isn't the screen's"
             model: [{key: "cover", text: "Fill", hint: "Crops the edges"}, {key: "contain", text: "Fit", hint: "Shows all of it, with bars"}]
                 .concat(hyprpaper ? [{key: "fill", text: "Stretch", hint: "Pulls it to the screen's shape"}, {key: "tile", text: "Tile", hint: "Repeats it"}] : [])
-            current: ShellState.setting("wallpaperFit", "cover")
+            current: ShellState.setting("wallpaperFit")
             onActivated: key => ShellState.setSetting("wallpaperFit", key)
         }
         C.OpenRow {
@@ -94,7 +91,7 @@ ColumnLayout {
     C.Group {
         C.Toggle {
             readonly property bool hyprlock: Backend.has("hyprlock", true)
-            readonly property bool builtin: ShellState.setting("lockScreen", "builtin") === "builtin" || !hyprlock
+            readonly property bool builtin: ShellState.setting("lockScreen") === "builtin" || !hyprlock
             Layout.fillWidth: true
             flat: true
             enabled: hyprlock
@@ -105,11 +102,11 @@ ColumnLayout {
         }
         C.ChoiceRow {
             settingKey: "lockStyle"
-            visible: ShellState.setting("lockScreen", "builtin") === "builtin" || !Backend.has("hyprlock", true)
+            visible: ShellState.setting("lockScreen") === "builtin" || !Backend.has("hyprlock", true)
             label: "Style"
-            description: ShellState.setting("lockStyle", "particles") === "classic" ? "A large clock over your wallpaper" : "The time drawn in points of light that gather, shift and burst"
+            description: ShellState.setting("lockStyle") === "classic" ? "A large clock over your wallpaper" : "The time drawn in points of light that gather, shift and burst"
             model: [{key: "particles", text: "Particles"}, {key: "classic", text: "Classic"}]
-            current: ShellState.setting("lockStyle", "particles")
+            current: ShellState.setting("lockStyle")
             onActivated: key => ShellState.setSetting("lockStyle", key)
         }
     }

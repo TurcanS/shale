@@ -12,7 +12,7 @@ BarKey {
     readonly property bool wide: bar.width > 1500
     readonly property var player: NowPlaying.player
     readonly property string artist: player ? player.trackArtist || "" : ""
-    shown: !!player && bar.width > 1100 && ShellState.setting("barMedia", true)
+    shown: !!player && bar.width > 1100 && ShellState.setting("barMedia")
     leftPadding: 8
     rightPadding: wide ? 12 : 8
     implicitWidth: Math.min(implicitContentWidth + leftPadding + rightPadding, wide ? 300 : 36)
@@ -33,7 +33,7 @@ BarKey {
         C.CoverArt {
             id: cover
             // Moves while playing: the live spectrum when the visualizer runs, otherwise three bars on a loop.
-            readonly property bool live: bar.onScreen && mediaButton.visible && NowPlaying.playing && ShellState.setting("visualizer", true) && !Theme.reduced && !Theme.lowPower
+            readonly property bool live: bar.onScreen && mediaButton.visible && NowPlaying.playing && ShellState.setting("visualizer") && !Theme.reduced && !Theme.lowPower
             Layout.preferredWidth: 20
             Layout.preferredHeight: 20
             radius: 5

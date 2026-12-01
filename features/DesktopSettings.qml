@@ -11,14 +11,14 @@ ColumnLayout {
     spacing: 8
     readonly property var cards: Parts.parts
     readonly property int maxCards: Parts.maximum
-    readonly property var shownCards: Parts.clean(ShellState.setting("widgetCards", Parts.defaults))
+    readonly property var shownCards: Parts.clean(ShellState.setting("widgetCards"))
     // The set saved as Mine, and the layout the shown cards make ("" when they match none).
-    readonly property var savedCards: Parts.clean(ShellState.setting("widgetSaved", []))
+    readonly property var savedCards: Parts.clean(ShellState.setting("widgetSaved"))
     readonly property string layout: Parts.layoutOf(shownCards, savedCards)
     // The shown cards in their order, then the hidden ones in their usual order.
     readonly property var entries: shownCards.map(id => ({id: id, shown: true}))
         .concat(cards.filter(card => shownCards.indexOf(card.id) < 0).map(card => ({id: card.id, shown: false})))
-    readonly property bool enabledWidgets: ShellState.setting("widgets", false)
+    readonly property bool enabledWidgets: ShellState.setting("widgets")
     function save(list) {
         ShellState.setSetting("widgetCards", list.slice(0, maxCards));
     }
@@ -61,7 +61,7 @@ ColumnLayout {
             stacked: true
             model: [{key: "top-left", text: "Top left"}, {key: "top-right", text: "Top right"},
                     {key: "bottom-left", text: "Bottom left"}, {key: "bottom-right", text: "Bottom right"}]
-            current: ShellState.setting("widgetCorner", "bottom-left")
+            current: ShellState.setting("widgetCorner")
             onActivated: key => ShellState.setSetting("widgetCorner", key)
         }
     }

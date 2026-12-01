@@ -15,7 +15,7 @@ PanelWindow {
     property string artist: ""
     property bool shown: false
     readonly property var workspace: Services.workspaces.find(w => w.monitor && w.monitor.name === trackWindow.screen.name && w.active)
-    readonly property bool allowed: trackWindow.target && !ShellState.locked && ShellState.setting("trackChangeCard", true) && !Focus.digest
+    readonly property bool allowed: trackWindow.target && !ShellState.locked && ShellState.setting("trackChangeCard") && !Focus.digest
         && !(workspace && workspace.hasFullscreen) && !(ShellState.panel === "control" && ShellState.detail === "media")
     property real reveal: shown && allowed ? 1 : 0
     // Lively and Playful: it swings down from its top edge like a cassette door and seats. Calm keeps the drop.

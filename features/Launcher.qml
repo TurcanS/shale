@@ -48,7 +48,7 @@ FocusScope {
         {key: "google", name: "Google", url: "https://www.google.com/search?q="},
         {key: "brave", name: "Brave", url: "https://search.brave.com/search?q="}
     ]
-    readonly property var engine: engines.find(e => e.key === ShellState.setting("searchEngine", "duckduckgo")) || engines[0]
+    readonly property var engine: engines.find(e => e.key === ShellState.setting("searchEngine")) || engines[0]
     readonly property var view: mode === "emoji" ? grid : list
     // Whole minutes, so the results are rebuilt once a minute during a focus session, not every second.
     readonly property int focusMinutesLeft: Math.ceil(Focus.remainingSeconds / 60)
@@ -101,8 +101,8 @@ FocusScope {
     // every app.
     readonly property var appResults: {
         if (mode !== "apps" || calculatorQuery) return [];
-        const pinned = ShellState.setting("pinnedApps", []);
-        const usage = ShellState.setting("appUsage", {});
+        const pinned = ShellState.setting("pinnedApps");
+        const usage = ShellState.setting("appUsage");
         const folded = Search.fold(term).trim();
         // An open window edges out launching its app again, even a frequently used one.
         const boost = i => i.kind === "window" ? 400 : i.kind !== "app" ? 0 : (pinned.indexOf(i.key) >= 0 ? (term ? 100 : 100000) : 0) + Search.usageBoost(usage[i.key]);
@@ -149,12 +149,12 @@ FocusScope {
         const layoutName = Search.layoutQuery(query);
         if (layoutName !== null) {
             const key = Parts.layoutNamed(layoutName);
-            const saved = Parts.clean(ShellState.setting("widgetSaved", []));
+            const saved = Parts.clean(ShellState.setting("widgetSaved"));
             const layout = Parts.layouts.find(item => item.id === key);
             const cards = key === "mine" ? saved : layout ? layout.cards : [];
             if (cards.length)
                 return [{kind: "layout", key: "layout", name: "Use the " + (layout ? layout.title : "Mine") + " layout",
-                         subtitle: cards.map(id => Parts.find(id).title).join(", ") + (ShellState.setting("widgets", false) ? "" : " · turns widgets on"),
+                         subtitle: cards.map(id => Parts.find(id).title).join(", ") + (ShellState.setting("widgets") ? "" : " · turns widgets on"),
                          fallback: "widgets", cards: cards}];
         }
         const line = Search.noteQuery(query);
@@ -164,7 +164,7 @@ FocusScope {
         return [];
     }
     // Whether the desktop shows the Note card, for the footer hint and the note row's line.
-    readonly property bool noteShown: ShellState.setting("widgets", false) && ShellState.setting("widgetCards", ["clock", "sky", "note", "system"]).indexOf("note") >= 0
+    readonly property bool noteShown: ShellState.setting("widgets") && ShellState.setting("widgetCards").indexOf("note") >= 0
     // Open windows by their app and title; with no search, all of them, the most recently used first.
     function windowResults(folded) {
         const results = [];
@@ -195,7 +195,7 @@ FocusScope {
         if (key === "focus")
             return Focus.active ? "End focus · " + Focus.minutesText(focusMinutesLeft * 60) + " left" : "Focus for " + Focus.lastMinutes + " minutes";
         if (key === "dnd")
-            return ShellState.setting("dnd", false) ? "Turn off" : "Turn on";
+            return ShellState.setting("dnd") ? "Turn off" : "Turn on";
         return key.startsWith("page:") ? "Control" : key.startsWith("settings:") ? "Settings" : "Shale";
     }
     function runAction(key) {
@@ -218,14 +218,14 @@ FocusScope {
             else if (key === "focus")
                 Focus.active ? Focus.end(true) : Focus.start(Focus.lastMinutes);
             else if (key === "dnd")
-                ShellState.setSetting("dnd", !ShellState.setting("dnd", false));
+                ShellState.setSetting("dnd", !ShellState.setting("dnd"));
         }
     }
 
     // Commands: ">" runs one in its own scope, Shift+Enter in a terminal. The last 20 are kept.
     readonly property var runResults: {
         if (mode !== "run") return [];
-        const history = ShellState.setting("runHistory", []);
+        const history = ShellState.setting("runHistory");
         const results = term ? [{kind: "run", key: "run", name: term, subtitle: "Shift+Enter runs it in a terminal", fallback: "terminal", command: term}] : [];
         const folded = Search.fold(term);
         const recent = [];
@@ -245,7 +245,7 @@ FocusScope {
             ShellState.launch(terminal.concat(["sh", "-c", command + '\nexec "${SHELL:-sh}"']), "", "shale-run");
         } else
             ShellState.launch(["sh", "-c", command], "", "shale-run");
-        ShellState.setSetting("runHistory", [command].concat(ShellState.setting("runHistory", []).filter(c => c !== command)).slice(0, 20));
+        ShellState.setSetting("runHistory", [command].concat(ShellState.setting("runHistory").filter(c => c !== command)).slice(0, 20));
         return true;
     }
 
@@ -275,7 +275,7 @@ FocusScope {
     }
     readonly property var emojiResults: {
         if (mode !== "emoji") return [];
-        const usage = ShellState.setting("emojiUsage", {});
+        const usage = ShellState.setting("emojiUsage");
         const words = term.toLowerCase().split(/\s+/).filter(w => !!w);
         const matches = [];
         for (const item of emojiData) {
@@ -345,7 +345,7 @@ FocusScope {
     function activate(item, modifiers) {
         if (!item) return;
         if (item.kind === "emoji") {
-            const usage = Object.assign({}, ShellState.setting("emojiUsage", {}));
+            const usage = Object.assign({}, ShellState.setting("emojiUsage"));
             usage[item.emoji] = Math.min(1000, (usage[item.emoji] || 0) + 1);
             // Keep the 60 most used so the setting stays small.
             const kept = {};
@@ -373,7 +373,7 @@ FocusScope {
             Focus.start(item.minutes);
         } else if (item.kind === "layout") {
             ShellState.setSetting("widgetCards", item.cards);
-            if (!ShellState.setting("widgets", false))
+            if (!ShellState.setting("widgets"))
                 ShellState.setSetting("widgets", true);
         } else if (item.kind === "note") {
             Note.add(item.text, () => ShellState.message("Added to the note", "success"));
@@ -392,7 +392,7 @@ FocusScope {
                 }
                 ShellState.launch(terminal.concat(item.entry.command), item.entry.workingDirectory, item.entry.id);
             }
-            const usage = Object.assign({}, ShellState.setting("appUsage", {}));
+            const usage = Object.assign({}, ShellState.setting("appUsage"));
             usage[item.key] = Math.min(1000, (usage[item.key] || 0) + 1);
             // Keep the 200 most used so uninstalled apps don't pile up in the setting.
             const kept = {};
@@ -403,7 +403,7 @@ FocusScope {
         ShellState.close();
     }
     function pin(item) {
-        const pins = ShellState.setting("pinnedApps", []);
+        const pins = ShellState.setting("pinnedApps");
         ShellState.setSetting("pinnedApps", pins.indexOf(item.key) < 0 ? pins.concat([item.key]) : pins.filter(k => k !== item.key));
     }
     function cycleEngine() {
@@ -499,7 +499,7 @@ FocusScope {
             return [{key: "↵", text: "Run"}, {key: "Shift ↵", text: "In a terminal"}];
         const keys = [{key: "↑↓", text: "Move"}, {key: "↵", text: verb(current)}];
         if (current && current.kind === "app")
-            keys.push({key: "Ctrl P", text: ShellState.setting("pinnedApps", []).indexOf(current.key) >= 0 ? "Unpin" : "Pin"});
+            keys.push({key: "Ctrl P", text: ShellState.setting("pinnedApps").indexOf(current.key) >= 0 ? "Unpin" : "Pin"});
         return keys;
     }
     ColumnLayout {
@@ -827,7 +827,7 @@ FocusScope {
                     }
                     C.ListRow {
                         id: row
-                        readonly property bool pinned: entry.modelData.kind === "app" && ShellState.setting("pinnedApps", []).indexOf(entry.modelData.key) >= 0
+                        readonly property bool pinned: entry.modelData.kind === "app" && ShellState.setting("pinnedApps").indexOf(entry.modelData.key) >= 0
                         readonly property string iconSource: {
                             const icon = entry.modelData.glyph || "";
                             if (icon.startsWith("/")) return "file://" + icon;

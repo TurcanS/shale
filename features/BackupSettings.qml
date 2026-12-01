@@ -17,7 +17,7 @@ ColumnLayout {
     property var profiles: []
     function when(stamp) {
         const date = new Date(stamp);
-        return stamp && !isNaN(date.getTime()) ? Qt.formatDateTime(date, "d MMM yyyy, " + (ShellState.setting("clock24h", true) ? "HH:mm" : "h:mm AP")) : "";
+        return stamp && !isNaN(date.getTime()) ? Qt.formatDateTime(date, "d MMM yyyy, " + (ShellState.setting("clock24h") ? "HH:mm" : "h:mm AP")) : "";
     }
     function refresh() {
         Backend.request("settings.backup", {path: pathField.text.trim()}, (r, e) => {

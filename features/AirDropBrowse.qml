@@ -22,7 +22,7 @@ FocusScope {
         {text: "Home", path: home},
         {text: "Downloads", path: home + "/Downloads"},
         {text: "Pictures", path: home + "/Pictures"},
-        {text: "Screenshots", path: expand(ShellState.setting("screenshotDirectory", "~/Pictures/Screenshots"))},
+        {text: "Screenshots", path: expand(ShellState.setting("screenshotDirectory"))},
         {text: "Documents", path: home + "/Documents"},
         {text: "Videos", path: home + "/Videos"},
         {text: "Desktop", path: home + "/Desktop"}

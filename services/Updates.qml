@@ -10,7 +10,7 @@ QtObject {
     id: root
     property var status: ({})
     readonly property var info: status || ({})
-    readonly property bool enabled: ShellState.setting("updateCheck", true)
+    readonly property bool enabled: ShellState.setting("updateCheck")
     readonly property bool available: !!info.available
     readonly property var commits: info.commits || []
     readonly property int count: info.ahead || commits.length

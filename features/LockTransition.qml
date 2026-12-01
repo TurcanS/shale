@@ -15,7 +15,7 @@ import "../core"
 PanelWindow {
     id: root
     required property var context
-    readonly property bool particles: ShellState.setting("lockStyle", "particles") !== "classic"
+    readonly property bool particles: ShellState.setting("lockStyle") !== "classic"
     property bool armed: false
     // 0: the cover hides the whole output; 1: the desktop shows in full.
     property real open: 1

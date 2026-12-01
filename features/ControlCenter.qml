@@ -32,7 +32,7 @@ FocusScope {
     }
     readonly property bool canGoBack: ShellState.detail !== ""
     // Settings → Control center orders the tiles and buttons and turns parts off.
-    readonly property var arrangement: ControlItems.layout(ShellState.setting("controlLayout", {}))
+    readonly property var arrangement: ControlItems.layout(ShellState.setting("controlLayout"))
     readonly property var shownTiles: arrangement.tiles.filter(tile => tile.shown && (tile.id !== "wifi" || ShellState.wifiAvailable)
                                                                         && (tile.id !== "lid" || Backend.capabilities.lid !== false)
                                                                         && (tile.id !== "airdrop" || AirDrop.available)).map(tile => tile.id)
@@ -64,7 +64,7 @@ FocusScope {
                     hint: visible ? "Stop being visible" : "Be visible for 10 minutes", detail: "airdrop", detailHint: "AirDrop", enabled: true};
         }
         const toggle = ({
-                dnd: {text: "Do not disturb", glyph: "bell-off", on: ShellState.setting("dnd", false), subtitle: "Popups hidden", busy: false},
+                dnd: {text: "Do not disturb", glyph: "bell-off", on: ShellState.setting("dnd"), subtitle: "Popups hidden", busy: false},
                 awake: {text: "Stay awake", glyph: "moon", on: ShellState.presentation, subtitle: "Screen stays on", busy: false},
                 grayscale: {text: "Greyscale", glyph: "palette", on: ShellState.grayscale, subtitle: "Colours off", busy: ShellState.grayscaleBusy},
                 lid: {text: "Lid closed", glyph: "laptop", on: ShellState.lidAwake, subtitle: "Stays awake", busy: ShellState.lidBusy}
@@ -80,7 +80,7 @@ FocusScope {
         else if (id === "airdrop")
             AirDrop.toggleVisible();
         else if (id === "dnd")
-            ShellState.setSetting("dnd", !ShellState.setting("dnd", false));
+            ShellState.setSetting("dnd", !ShellState.setting("dnd"));
         else if (id === "awake")
             ShellState.presentation = !ShellState.presentation;
         else if (id === "grayscale")
@@ -193,7 +193,7 @@ FocusScope {
     readonly property var shownDevices: showAllDevices ? sortedDevices : sortedDevices.filter(device => device.paired || device.connected || !unnamed(device))
     readonly property var pairedDevices: sortedDevices.filter(device => device.paired)
     readonly property var nearbyDevices: shownDevices.filter(device => !device.paired)
-    readonly property var autoConnectList: ShellState.setting("bluetoothAutoConnect", [])
+    readonly property var autoConnectList: ShellState.setting("bluetoothAutoConnect")
     property var pairing: null
     // The Wi-Fi network waiting for a confirmation to be forgotten.
     property string forgetPath: ""
@@ -285,7 +285,7 @@ FocusScope {
     function setLevel(node, value, setter) {
         const pan = balance(node);
         if (Math.abs(pan) > 0.01 && node && node.audio)
-            setPanned(node, Math.max(0, Math.min(node === Services.output && ShellState.setting("amplification", false) ? 1.5 : 1, value)), pan);
+            setPanned(node, Math.max(0, Math.min(node === Services.output && ShellState.setting("amplification") ? 1.5 : 1, value)), pan);
         else
             setter(value);
     }
@@ -466,7 +466,7 @@ FocusScope {
         id: outputLevel
         visible: false
         bars: 1
-        active: ShellState.detail === "audio" && Services.audioAvailable && ShellState.setting("visualizer", true) && !Theme.reduced && !Theme.lowPower
+        active: ShellState.detail === "audio" && Services.audioAvailable && ShellState.setting("visualizer") && !Theme.reduced && !Theme.lowPower
         readonly property real level: Services.muted ? 0 : Math.min(1, (outputLevel.levels[0] || 0) / 1000)
     }
 
@@ -726,7 +726,7 @@ FocusScope {
                                     muted: Services.muted
                                     onIconClicked: Services.toggleMute()
                                     value: Services.volume
-                                    maximum: ShellState.setting("amplification", false) ? 1.5 : 1
+                                    maximum: ShellState.setting("amplification") ? 1.5 : 1
                                     enabled: Services.audioAvailable
                                     detailHint: "Mixer"
                                     onDetailRequested: ShellState.detail = "audio"

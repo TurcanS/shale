@@ -12,15 +12,15 @@ ColumnLayout {
             flat: true
             text: "Record activity"
             description: "How long you use each app and when you're active. It stays on this computer."
-            selected: ShellState.setting("activityTracking", "ask") === "on"
+            selected: ShellState.setting("activityTracking") === "on"
             onClicked: ShellState.setSetting("activityTracking", selected ? "off" : "on")
         }
         C.ChoiceRow {
             settingKey: "activityKeep"
             label: "Keep for"
-            description: ShellState.setting("activityKeep", 0) ? "Older days are forgotten once a day" : "Until you clear it"
+            description: ShellState.setting("activityKeep") ? "Older days are forgotten once a day" : "Until you clear it"
             model: [{key: 30, text: "1 month"}, {key: 90, text: "3 months"}, {key: 365, text: "1 year"}, {key: 0, text: "Always"}]
-            current: ShellState.setting("activityKeep", 0)
+            current: ShellState.setting("activityKeep")
             onActivated: key => ShellState.setSetting("activityKeep", key)
         }
         C.OpenRow {

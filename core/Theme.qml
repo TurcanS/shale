@@ -15,7 +15,7 @@ QtObject {
                key: "#302a25", keyTile: "#2a2520", keySelected: "#342e28", keyHover: "#3b342e",
                text: "#f1ede6", textSecondary: "#ccc5bb", textMuted: "#aea69c", textDim: "#968e84", textFaint: "#716a61"}
     })
-    readonly property var surfaces: surfaceTones[ShellState.setting("surfaceTone", "charcoal")] || surfaceTones.charcoal
+    readonly property var surfaces: surfaceTones[ShellState.setting("surfaceTone")] || surfaceTones.charcoal
     // Behind panels and lock dimming; the panel box ("case" is reserved in QML); cards and groups inside a panel;
     // strips, stat tiles and zebra rows; grouped settings rows; slider, graph and field backgrounds.
     readonly property color backdrop: surfaces.backdrop
@@ -72,8 +72,8 @@ QtObject {
     readonly property color focusColor: text
     readonly property real focusOpacity: 0.85
     // How large panels are drawn (Settings → Appearance → Panel size); PanelHost scales each panel by it.
-    readonly property real panelScale: ShellState.setting("panelSize", 85) / 100
-    property color accent: ShellState.setting("accentColor", defaultAccent)
+    readonly property real panelScale: ShellState.setting("panelSize") / 100
+    property color accent: ShellState.setting("accentColor")
     // Accent changes (for example from a new wallpaper) cross-fade instead of snapping.
     Behavior on accent {
         ColorAnimation {
@@ -134,7 +134,7 @@ QtObject {
                                    : installedFonts.indexOf("Adwaita Sans") >= 0 ? "Adwaita Sans" : "sans-serif"
     readonly property string mono: monoFile.status === FontLoader.Ready ? monoFile.name
                                    : installedFonts.indexOf("Adwaita Mono") >= 0 ? "Adwaita Mono" : "monospace"
-    readonly property int body: ShellState.setting("fontSize", 14)
+    readonly property int body: ShellState.setting("fontSize")
     // Secondary sizes follow the chosen text size so large text scales everywhere. Descriptions and subtitles never
     // go under 12 px, captions under 11, so small text sizes stay readable.
     readonly property int label: Math.max(12, body - 1)
@@ -145,9 +145,9 @@ QtObject {
     readonly property int title: Math.max(17, body + 3)
     readonly property int heading: Math.max(20, body + 6)
     readonly property int headline: Math.max(22, body + 8)
-    readonly property bool reduced: ShellState.setting("reducedMotion", false)
+    readonly property bool reduced: ShellState.setting("reducedMotion")
     // Power saver always trims effects; the setting keeps them trimmed in every mode.
-    readonly property bool lowPower: ShellState.powerSaver || ShellState.setting("batterySaving", false)
+    readonly property bool lowPower: ShellState.powerSaver || ShellState.setting("batterySaving")
     readonly property int fast: reduced ? 0 : (lowPower ? 90 : 120)
     readonly property int enter: reduced ? 0 : (lowPower ? 160 : 220)
     readonly property int leave: reduced ? 0 : (lowPower ? 100 : 160)

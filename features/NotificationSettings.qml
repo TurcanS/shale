@@ -14,7 +14,7 @@ ColumnLayout {
             key: "persistNotifications"
         }
         C.ChoiceRow {
-            readonly property var hours: ShellState.setting("quietHours", [])
+            readonly property var hours: ShellState.setting("quietHours")
             settingKey: "quietHours"
             label: "Quiet hours"
             description: hours.length === 2 ? "Popups wait, as with Do not disturb; urgent ones still show" : "Every night, without turning Do not disturb on"
@@ -27,7 +27,7 @@ ColumnLayout {
             label: "Focus length"
             description: "Notifications wait until a focus session ends"
             model: [25, 50, 90].map(minutes => ({key: minutes, text: minutes + " min"}))
-            current: ShellState.setting("focusMinutes", 25)
+            current: ShellState.setting("focusMinutes")
             onActivated: key => ShellState.setSetting("focusMinutes", key)
         }
     }

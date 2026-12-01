@@ -96,7 +96,7 @@ ColumnLayout {
             label: "System monitor graphs"
             description: "How far back the graphs reach"
             model: [{key: 60, text: "1 min"}, {key: 300, text: "5 min"}]
-            current: ShellState.setting("systemWindow", 60)
+            current: ShellState.setting("systemWindow")
             onActivated: key => ShellState.setSetting("systemWindow", key)
         }
         C.OpenRow {

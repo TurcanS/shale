@@ -8,7 +8,7 @@ import "../components" as C
 PanelWindow {
     id: bar
     required property string outputName
-    readonly property bool edge: ShellState.setting("barStyle", "floating") === "edge"
+    readonly property bool edge: ShellState.setting("barStyle") === "edge"
     IpcHandler {
         target: "bar-" + bar.outputName
         function status(): string {
@@ -35,7 +35,7 @@ PanelWindow {
     exclusiveZone: implicitHeight
     // Stays mapped under the lock screen: unmapping would hand its space to the windows, and they would all
     // shrink back into place as the session unlocks.
-    visible: !(ShellState.setting("hideFullscreen", true) && content.monitor && content.monitor.hasFullscreen) && ShellState.setting("hiddenOutputs", []).indexOf(bar.outputName) < 0
+    visible: !(ShellState.setting("hideFullscreen") && content.monitor && content.monitor.hasFullscreen) && ShellState.setting("hiddenOutputs").indexOf(bar.outputName) < 0
     BarContent {
         id: content
         anchors.fill: parent

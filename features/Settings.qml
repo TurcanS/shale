@@ -56,23 +56,8 @@ FocusScope {
         {name: "Backup", group: "Maintenance", icon: "folder", description: "Keep a copy of your settings or move them."},
         {name: "Diagnostics", group: "Maintenance", icon: "info", description: "The services behind your desktop."}
     ]
-    // The settings each page owns, for its reset button.
-    readonly property var resetKeys: ({
-            Appearance: ["fontSize", "panelSize", "accentColor", "accentManual", "accentFromWallpaper", "surfaceTone", "visualizer", "wallpaperDirectory", "wallpaperFit", "lockScreen", "lockStyle",
-                         "motion", "reducedMotion", "batterySaving", "windowPreviews"],
-            Bar: ["hideFullscreen", "barMedia", "trackChangeCard", "hiddenOutputs", "barLayout", "barStyle", "clockFormat", "clockSeconds",
-                  "workspaceStyle", "workspaceSlots", "trayIcons", "batteryPercent"],
-            Control: ["controlLayout"],
-            Desktop: ["widgets", "widgetCards", "widgetCorner"],
-            General: ["clock24h", "weekStart", "weatherUnits", "searchEngine", "terminal", "updateCheck"],
-            Notifications: ["persistNotifications", "focusMinutes", "quietHours"],
-            Sound: ["amplification", "mediaRemaining"],
-            Power: ["saverRefresh"],
-            Capture: ["screenshotDirectory", "recordingDirectory", "recordAudio", "captureDelay"],
-            AirDrop: ["airdropMode", "airdropAsk", "airdropTimeout", "airdropFolder"],
-            Activity: ["activityKeep"],
-            Diagnostics: ["systemWindow"]
-        })
+    // The settings each page owns, for its reset button: their page in core/settings.json.
+    readonly property var resetKeys: ShellState.settingPages
     readonly property var currentCategory: categories.find(item => item.name === category) || categories[0]
     // The first control on the page shown, for the sidebar's Right and Enter.
     function firstControl(item) {

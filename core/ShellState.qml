@@ -24,11 +24,11 @@ QtObject {
     // Bumps on every OSD update so the icon can react even when the value is unchanged.
     property int osdSerial: 0
     // Follows Settings → 24-hour clock everywhere a time of day is shown.
-    readonly property string timeFormat: setting("clock24h", true) ? "HH:mm" : "h:mm AP"
+    readonly property string timeFormat: setting("clock24h") ? "HH:mm" : "h:mm AP"
     // 0 is Sunday. Settings → General may choose instead of the locale.
-    readonly property int firstDayOfWeek: ({monday: 1, sunday: 0, saturday: 6})[setting("weekStart", "locale")] ?? Qt.locale().firstDayOfWeek % 7
+    readonly property int firstDayOfWeek: ({monday: 1, sunday: 0, saturday: 6})[setting("weekStart")] ?? Qt.locale().firstDayOfWeek % 7
     // Quiet hours (Settings → Notifications): popups wait as with Do not disturb, without turning it on.
-    readonly property var quietHours: setting("quietHours", [])
+    readonly property var quietHours: setting("quietHours")
     property bool quietNow: false
     function checkQuiet() {
         const hours = quietHours;
@@ -48,10 +48,10 @@ QtObject {
         onTriggered: root.checkQuiet()
     }
     // Where the bar ends (its height plus its gap from the screen edge); panels and popups open below it.
-    readonly property int barBottom: setting("barStyle", "floating") === "edge" ? 38 : 46
+    readonly property int barBottom: setting("barStyle") === "edge" ? 38 : 46
     // The same for one screen: a screen whose bar is turned off in Settings → Bar has none to leave room for.
     function barBottomOn(output) {
-        return setting("hiddenOutputs", []).indexOf(output) >= 0 ? 0 : barBottom;
+        return setting("hiddenOutputs").indexOf(output) >= 0 ? 0 : barBottom;
     }
     property bool lidAwake: false
     property bool lidBusy: false
@@ -85,7 +85,7 @@ QtObject {
     // The shell's lock screen takes over once the desktop has folded away (LockTransition), a moment after
     // `locked`; until then lockStatus reports it locked but not yet secure, as it would while the compositor confirms.
     property bool lockEngaged: false
-    readonly property int lockLead: setting("reducedMotion", false) ? 0 : powerSaver || setting("batterySaving", false) ? 420 : 680
+    readonly property int lockLead: setting("reducedMotion") ? 0 : powerSaver || setting("batterySaving") ? 420 : 680
     property Timer lockEngage: Timer {
         interval: root.lockLead
         onTriggered: root.lockEngaged = root.locked && root.lockOwner === "shell"
@@ -100,7 +100,7 @@ QtObject {
     }
     function lockShell() {
         // hyprlock only when chosen and known to be installed; otherwise the screen would stay unlocked.
-        if (setting("lockScreen", "builtin") === "hyprlock" && Backend.has("hyprlock", false))
+        if (setting("lockScreen") === "hyprlock" && Backend.has("hyprlock", false))
             return false;
         if (locked)
             return lockOwner === "shell";
@@ -137,7 +137,7 @@ QtObject {
         })
     // Power saver also trims the shell and compositor; see applyPowerMode().
     readonly property bool powerSaver: profiles.active === "power-saver"
-    readonly property string powerModeKey: profiles.active && Object.keys(settings).length ? profiles.active + "/" + setting("saverRefresh", true) : ""
+    readonly property string powerModeKey: profiles.active && Object.keys(settings).length ? profiles.active + "/" + setting("saverRefresh") : ""
     onPowerModeKeyChanged: powerModeApply.restart()
     property Timer powerModeApply: Timer {
         interval: 250
@@ -148,7 +148,7 @@ QtObject {
             return;
         Backend.request("power.compositor", {
             saver: root.powerSaver,
-            refresh: root.setting("saverRefresh", true)
+            refresh: root.setting("saverRefresh")
         }, (r, e) => {
             if (e)
                 root.message(e.message, "error");
@@ -223,8 +223,42 @@ QtObject {
             else root.refreshActiveWallpapers();
         })
     }
+    // A setting's value. Until the helper's answer arrives, the default: the helper's own (a folder in your localized
+    // Pictures) once it has sent them, else the table it validates against. `fallback` is only for a key the table
+    // doesn't have.
     function setting(key, fallback) {
-        return settings[key] === undefined ? fallback : settings[key];
+        if (settings[key] !== undefined)
+            return settings[key];
+        if (defaults[key] !== undefined)
+            return defaults[key];
+        const entry = schema[key];
+        return entry ? entry.default : fallback;
+    }
+    // Every setting's default, values and Settings page, from core/settings.json; read before anything binds to a
+    // setting, so no caller has to restate a default.
+    readonly property var schema: {
+        try {
+            const table = JSON.parse(schemaFile.text());
+            delete table["//"];
+            return table;
+        } catch (error) {
+            console.warn("Settings table unreadable:", error);
+            return {};
+        }
+    }
+    property FileView schemaFile: FileView {
+        path: Paths.localPath(Qt.resolvedUrl("settings.json"))
+        blockLoading: true
+    }
+    // The settings each Settings page owns, for its reset key: {page: [key, ...]}.
+    readonly property var settingPages: {
+        const pages = {};
+        for (const key in schema) {
+            const page = schema[key].page;
+            if (page)
+                (pages[page] = pages[page] || []).push(key);
+        }
+        return pages;
     }
     // The settings changed here that the helper hasn't confirmed saving. Only these are sent, so a value the helper
     // wrote meanwhile is never overwritten, and they survive a helper that restarts before it saved them.
@@ -453,7 +487,7 @@ QtObject {
     }
     function screenshot(mode, copy) {
         close();
-        const delay = setting("captureDelay", 0);
+        const delay = setting("captureDelay");
         delayed.method = "capture.screenshot";
         delayed.params = {
             mode: mode,
@@ -609,8 +643,8 @@ QtObject {
     signal settingsSaved()
     // The helper picks the terminal for `>` commands from the settings, so it is asked again after a change.
     property string terminalChoice: "auto"
-    onSettingsSaved: if (setting("terminal", "auto") !== terminalChoice) {
-        terminalChoice = setting("terminal", "auto");
+    onSettingsSaved: if (setting("terminal") !== terminalChoice) {
+        terminalChoice = setting("terminal");
         Backend.refreshCapabilities();
     }
     property Timer save: Timer {
@@ -793,7 +827,7 @@ QtObject {
         function dnd(state: string): void {
             if (["on", "off", "toggle"].indexOf(state) < 0)
                 return;
-            const on = state === "toggle" ? !root.setting("dnd", false) : state === "on";
+            const on = state === "toggle" ? !root.setting("dnd") : state === "on";
             root.setSetting("dnd", on);
             root.osd(on ? "Do not disturb on" : "Do not disturb off", -1, on ? "bell-off" : "bell");
         }

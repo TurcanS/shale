@@ -100,7 +100,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.topMargin: Theme.gapXs
         text: "Lower refresh rate in power saver"
-        selected: ShellState.setting("saverRefresh", true)
-        onClicked: ShellState.setSetting("saverRefresh", !ShellState.setting("saverRefresh", true))
+        selected: ShellState.setting("saverRefresh")
+        onClicked: ShellState.setSetting("saverRefresh", !ShellState.setting("saverRefresh"))
     }
 }

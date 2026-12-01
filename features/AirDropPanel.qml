@@ -792,7 +792,7 @@ FocusScope {
         onCountChanged: Qt.callLater(root.readFolder)
         onStatusChanged: Qt.callLater(root.readFolder)
     }
-    readonly property string screenshots: String(ShellState.setting("screenshotDirectory", "~/Pictures/Screenshots")).replace(/^~(?=\/)/, AirDrop.home).replace(/\/+$/, "")
+    readonly property string screenshots: String(ShellState.setting("screenshotDirectory")).replace(/^~(?=\/)/, AirDrop.home).replace(/\/+$/, "")
     readonly property string latestShot: latest.count > 0 && String(latest.get(0, "filePath")).startsWith(screenshots + "/") ? latest.get(0, "filePath") : ""
     FolderListModel {
         id: latest

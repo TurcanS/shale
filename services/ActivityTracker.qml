@@ -7,7 +7,7 @@ QtObject {
     id: root
     readonly property int idleTimeout: 120
     // Opt-in: nothing is sampled until Activity is turned on.
-    readonly property bool enabled: ShellState.setting("activityTracking", "ask") === "on"
+    readonly property bool enabled: ShellState.setting("activityTracking") === "on"
     onEnabledChanged: snapshot(true)
     property var lastSnapshot: ({})
     // What was last sent, so a title change (which also changes the window list) records nothing new.

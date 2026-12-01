@@ -23,7 +23,7 @@ QtObject {
     readonly property real counted: paused ? pausedAt : now
     readonly property int remainingSeconds: active ? Math.max(0, Math.ceil((endsAt - counted) / 1000)) : 0
     readonly property real progress: active && endsAt - startedAt - pausedFor > 0 ? Math.max(0, Math.min(1, (endsAt - counted) / (endsAt - startedAt - pausedFor))) : 0
-    readonly property int lastMinutes: ShellState.setting("focusMinutes", 25)
+    readonly property int lastMinutes: ShellState.setting("focusMinutes")
     // {minutes, total, groups: [{appName, appIcon, count, latest}]} after a session that let something in; null otherwise.
     property var digest: null
     // [{id, label, endsAt, seconds}], soonest first.
@@ -93,7 +93,7 @@ QtObject {
         pausedAt = 0;
         pausedFor = 0;
         persist();
-        if (ShellState.setting("activityTracking", "ask") === "on" && finished - from >= 60000) {
+        if (ShellState.setting("activityTracking") === "on" && finished - from >= 60000) {
             Backend.request("activity.focus", {start: from, end: finished});
             recorded = finished;
         }
@@ -196,7 +196,7 @@ QtObject {
         if (root.restored || !Object.keys(ShellState.settings).length)
             return;
         root.restored = true;
-        const session = ShellState.setting("focusSession", {});
+        const session = ShellState.setting("focusSession");
         const current = Date.now();
         // A paused session waits for its owner however long the shell was down.
         if (session && session.ends > (session.paused || current) && session.started > 0 && !root.active) {
@@ -208,7 +208,7 @@ QtObject {
             root.now = current;
         } else if (session && session.ends)
             ShellState.setSetting("focusSession", {}); // ended while the shell was down
-        const saved = ShellState.setting("timers", []);
+        const saved = ShellState.setting("timers");
         root.timers = saved.filter(t => t && t.ends > current - 60000).map(t => ({id: ++root.timerSerial, label: String(t.label || ""), endsAt: t.ends, seconds: t.seconds || 60}))
             .sort((a, b) => a.endsAt - b.endsAt);
     }

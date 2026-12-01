@@ -23,11 +23,11 @@ Rectangle {
     })
     readonly property var presetLabels: [["flat", "Flat"], ["bass", "Bass"], ["vocal", "Vocal"], ["treble", "Treble"], ["loudness", "Loudness"]]
     readonly property real limit: 12
-    readonly property bool eqOn: ShellState.setting("eqEnabled", false)
-    readonly property string preset: ShellState.setting("eqPreset", "flat")
+    readonly property bool eqOn: ShellState.setting("eqEnabled")
+    readonly property string preset: ShellState.setting("eqPreset")
     // Edits stay local while a band is being adjusted, then persist once.
     property var draft: null
-    readonly property var levels: draft || ShellState.setting("eqBands", presets.flat)
+    readonly property var levels: draft || ShellState.setting("eqBands")
     readonly property real headroom: Math.max(0, ...levels)
     // Band drags send several applies at once; busy holds until the last one answers.
     property int applying: 0
@@ -50,7 +50,7 @@ Rectangle {
         Backend.request("eq.apply", {enabled: eqOn, bands: levels}, (r, e) => {
             if (e) {
                 ShellState.message(e.message || "The equalizer is unavailable", "error");
-                if (ShellState.setting("eqEnabled", false))
+                if (ShellState.setting("eqEnabled"))
                     ShellState.setSetting("eqEnabled", false);
             }
             // Control closed meanwhile.

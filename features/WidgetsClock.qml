@@ -7,7 +7,7 @@ import "../components" as C
 WidgetsCard {
     id: root
     property date now: new Date()
-    readonly property bool hours24: ShellState.setting("clock24h", true)
+    readonly property bool hours24: ShellState.setting("clock24h")
     readonly property real dayDone: (now.getHours() * 60 + now.getMinutes()) / 1440
     panel: "calendar"
     padding: 18

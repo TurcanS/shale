@@ -7,7 +7,6 @@ import "." as C
 SettingRow {
     id: folder
     property string key: ""
-    property string fallback: ""
     property string note: ""
     property string error: ""
     property bool saved: false
@@ -18,7 +17,7 @@ SettingRow {
             return;
         }
         error = "";
-        if (path === ShellState.setting(key, fallback))
+        if (path === ShellState.setting(key))
             return;
         ShellState.setSetting(key, path);
         saved = true;
@@ -32,7 +31,7 @@ SettingRow {
         implicitHeight: 36
         font.pixelSize: Theme.label
         Accessible.name: folder.label
-        text: ShellState.setting(folder.key, folder.fallback)
+        text: ShellState.setting(folder.key)
         onTextEdited: folder.saved = false
         onEditingFinished: folder.save(text)
     }

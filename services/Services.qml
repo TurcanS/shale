@@ -414,7 +414,7 @@ QtObject {
     property Connections backendEvents: Connections {
         target: Backend
         function onEventReceived(name, data) {
-            if (name !== "eq" || !data || data.enabled || !ShellState.setting("eqEnabled", false))
+            if (name !== "eq" || !data || data.enabled || !ShellState.setting("eqEnabled"))
                 return;
             ShellState.message("The equalizer could not start. Open Sound in Control to try again.", "error");
         }

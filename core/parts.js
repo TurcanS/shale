@@ -17,7 +17,6 @@ const parts = [
     {id: "timers", title: "Timers", icon: "timer", width: 220, source: "WidgetsTimers.qml", bar: "timer",
      description: "Running timers and the focus session; type timer 10m in Find to start one"}
 ];
-const defaults = ["clock", "sky", "note", "system"];
 const maximum = 6;
 // Ready-made sets. A set is chosen when the shown cards are exactly its cards; "Mine" is the set saved in
 // Settings → Desktop (the widgetSaved setting).

@@ -16,7 +16,7 @@ FocusScope {
     readonly property int panelHeight: Math.min(580, Math.ceil(Theme.casePadding * 2 + 32 + 10 + 48 + 10
                                                                + Math.max(list.count === 0 ? 220 : 0, list.contentHeight)))
     readonly property Component headerTools: timeline.count > 0 ? clearTool : null
-    readonly property bool dnd: ShellState.setting("dnd", false)
+    readonly property bool dnd: ShellState.setting("dnd")
     // Ids hidden here and waiting for the undo bar to go.
     property var pending: []
     property double now: Date.now()

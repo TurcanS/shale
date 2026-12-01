@@ -15,7 +15,7 @@ ShellRoot {
     property bool lastPersist: false
     // Runs once per enable: needs the helper and the loaded settings, whichever arrives last.
     function restoreHistory() {
-        if (!Backend.ready || historyLoaded || !ShellState.setting("persistNotifications", false))
+        if (!Backend.ready || historyLoaded || !ShellState.setting("persistNotifications"))
             return;
         historyLoaded = true;
         Backend.request("notifications.get", {}, (r, e) => {
@@ -23,7 +23,7 @@ ShellRoot {
                 root.historyLoaded = false; // tried again when the helper is back
                 return;
             }
-            if (!ShellState.setting("persistNotifications", false))
+            if (!ShellState.setting("persistNotifications"))
                 return;
             root.historyRestored = true;
             // Turning history off and on again quickly can bring back entries that are still listed. They are
@@ -43,9 +43,9 @@ ShellRoot {
     }
     Component.onCompleted: {
         // A focus session and quiet hours hold popups too, without changing the user's own Do not disturb.
-        Services.dnd = Qt.binding(() => ShellState.setting("dnd", false) || Focus.active || ShellState.quietNow);
+        Services.dnd = Qt.binding(() => ShellState.setting("dnd") || Focus.active || ShellState.quietNow);
         Services.locked = Qt.binding(() => ShellState.locked);
-        Services.amplification = Qt.binding(() => ShellState.setting("amplification", false));
+        Services.amplification = Qt.binding(() => ShellState.setting("amplification"));
         // App streams are bound while Control shows them: per-app levels on its main page and the mixer.
         Services.trackStreams = Qt.binding(() => ShellState.panel === "control" && (ShellState.detail === "" || ShellState.detail === "audio"));
     }
@@ -73,7 +73,7 @@ ShellRoot {
     Connections {
         target: ShellState
         function onSettingsChanged() {
-            const enabled = ShellState.setting("persistNotifications", false);
+            const enabled = ShellState.setting("persistNotifications");
             if (enabled !== root.lastPersist) {
                 root.lastPersist = enabled;
                 if (enabled) {
@@ -91,7 +91,7 @@ ShellRoot {
         interval: 1000
         onTriggered: {
             // Before settings load, persistence may be on without the shell knowing it yet.
-            if (!Object.keys(ShellState.settings).length || (ShellState.setting("persistNotifications", false) && !root.historyRestored))
+            if (!Object.keys(ShellState.settings).length || (ShellState.setting("persistNotifications") && !root.historyRestored))
                 return;
             Backend.request("notifications.set", {
                 entries: Services.notifications.filter(n => !n.transient).map(n => ({
@@ -121,7 +121,7 @@ ShellRoot {
             }
             // Desktop widgets: no window at all until Settings → Desktop turns them on.
             LazyLoader {
-                active: ShellState.setting("widgets", false)
+                active: ShellState.setting("widgets")
                 Widgets {
                     screen: output.modelData
                     outputName: output.modelData.name

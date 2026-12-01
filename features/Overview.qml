@@ -395,7 +395,7 @@ FocusScope {
                                             ScreencopyView {
                                                 id: preview
                                                 anchors.fill: parent
-                                                captureSource: !ShellState.locked && !Theme.lowPower && ShellState.setting("windowPreviews", true) && card.height > 60 ? card.modelData.wayland : null
+                                                captureSource: !ShellState.locked && !Theme.lowPower && ShellState.setting("windowPreviews") && card.height > 60 ? card.modelData.wayland : null
                                                 live: false
                                                 paintCursor: false
                                                 constraintSize: Qt.size(400, 240)

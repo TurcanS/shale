@@ -17,9 +17,9 @@ Item {
     // False while the bar is hidden (fullscreen, lock): live visuals pause.
     property bool onScreen: true
     readonly property bool compact: width < 760
-    readonly property bool edge: ShellState.setting("barStyle", "floating") === "edge"
+    readonly property bool edge: ShellState.setting("barStyle") === "edge"
     // Settings → Bar arranges the items; anything the saved layout doesn't mention keeps its default place.
-    readonly property var layout: BarItems.layout(ShellState.setting("barLayout", {}))
+    readonly property var layout: BarItems.layout(ShellState.setting("barLayout"))
     readonly property var items: ({
             workspaces: workspacesItem, windowTitle: windowTitleItem, clock: clockItem, media: mediaItem,
             tray: trayItem, recording: recordingItem, privacy: privacyItem, focus: focusItem, timer: timerItem, stayAwake: stayAwakeItem, airdrop: airdropItem,
@@ -96,7 +96,7 @@ Item {
     readonly property date now: clock.date
     SystemClock {
         id: clock
-        precision: ShellState.setting("clockSeconds", false) ? SystemClock.Seconds : SystemClock.Minutes
+        precision: ShellState.setting("clockSeconds") ? SystemClock.Seconds : SystemClock.Minutes
     }
     // Today's weather beside the clock, from the forecast Clock and sky shows (the backend keeps it for 30 minutes).
     // Nothing is requested until a city is chosen there.

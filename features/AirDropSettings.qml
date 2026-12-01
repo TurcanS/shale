@@ -26,9 +26,9 @@ ColumnLayout {
         C.ChoiceRow {
             settingKey: "airdropMode"
             label: "When Shale starts"
-            description: ShellState.setting("airdropMode", "off") === "background" ? "Listens on Bluetooth; Wi-Fi pauses only while an iPhone sends" : "Nobody nearby sees this computer until you choose Visible"
+            description: ShellState.setting("airdropMode") === "background" ? "Listens on Bluetooth; Wi-Fi pauses only while an iPhone sends" : "Nobody nearby sees this computer until you choose Visible"
             model: [{key: "off", text: "Off"}, {key: "background", text: "Background"}]
-            current: ShellState.setting("airdropMode", "off")
+            current: ShellState.setting("airdropMode")
             onActivated: key => {
                 ShellState.setSetting("airdropMode", key);
                 if (AirDrop.mode !== "visible")
@@ -38,10 +38,10 @@ ColumnLayout {
         C.ChoiceRow {
             settingKey: "airdropAsk"
             label: "Before saving"
-            description: ShellState.setting("airdropAsk", "ask") === "all" ? "Anyone nearby can put files here while you're visible" : "Ask each time; senders you let in always go straight in"
-            descriptionColor: ShellState.setting("airdropAsk", "ask") === "all" ? Theme.warning : Theme.textDim
+            description: ShellState.setting("airdropAsk") === "all" ? "Anyone nearby can put files here while you're visible" : "Ask each time; senders you let in always go straight in"
+            descriptionColor: ShellState.setting("airdropAsk") === "all" ? Theme.warning : Theme.textDim
             model: [{key: "ask", text: "Ask"}, {key: "all", text: "Accept all"}]
-            current: ShellState.setting("airdropAsk", "ask")
+            current: ShellState.setting("airdropAsk")
             onActivated: key => ShellState.setSetting("airdropAsk", key)
         }
         C.ChoiceRow {
@@ -49,14 +49,13 @@ ColumnLayout {
             label: "Answer within"
             description: "A request nobody answers is declined"
             model: [30, 60, 120, 300].map(seconds => ({key: seconds, text: seconds < 60 ? seconds + " s" : seconds / 60 + " min"}))
-            current: ShellState.setting("airdropTimeout", 60)
+            current: ShellState.setting("airdropTimeout")
             onActivated: key => ShellState.setSetting("airdropTimeout", key)
         }
         C.FolderField {
             label: "Save to"
             note: "Received files go here"
             key: "airdropFolder"
-            fallback: "~/Downloads/AirDrop"
         }
     }
     C.SectionHeader {

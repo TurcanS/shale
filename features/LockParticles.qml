@@ -51,7 +51,7 @@ Item {
         return [[1, upper], [2, upper], [1, upper + 1], [2, upper + 1], [1, lower], [2, lower], [1, lower + 1], [2, lower + 1]];
     }
 
-    readonly property bool clock24h: ShellState.setting("clock24h", true)
+    readonly property bool clock24h: ShellState.setting("clock24h")
     SystemClock {
         id: clock
         precision: SystemClock.Seconds

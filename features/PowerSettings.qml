@@ -65,7 +65,6 @@ ColumnLayout {
             text: "Lower refresh rate in power saver"
             description: "The built-in screen drops to its lowest refresh rate"
             key: "saverRefresh"
-            fallback: true
         }
         C.OpenRow {
             label: "Battery"

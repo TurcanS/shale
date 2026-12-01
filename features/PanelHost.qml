@@ -122,7 +122,7 @@ PanelWindow {
         if (!item)
             return null;
         // The bar is its own window, 8 px in from the screen's corner when it floats.
-        const inset = ShellState.setting("barStyle", "floating") === "edge" ? 0 : 8;
+        const inset = ShellState.setting("barStyle") === "edge" ? 0 : 8;
         const p = item.mapToItem(null, 0, 0);
         return {x: p.x + inset, y: p.y + inset, w: item.width, h: item.height, item: item};
     }

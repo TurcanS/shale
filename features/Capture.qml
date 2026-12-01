@@ -22,7 +22,7 @@ FocusScope {
     property string kind: ShellState.recording.active ? "recording" : "screenshot"
     property bool copy: true
     // wf-recorder takes one audio source, so system audio and the microphone are alternatives.
-    readonly property string audio: ShellState.setting("recordAudio", "none")
+    readonly property string audio: ShellState.setting("recordAudio")
     property bool pending: false
     property string error: ""
     readonly property bool recordingActive: kind === "recording" && !!ShellState.recording.active
@@ -45,8 +45,8 @@ FocusScope {
     function folderName(path) {
         return String(path).replace(/\/+$/, "").split("/").pop() || path;
     }
-    readonly property string screenshotFolder: ShellState.setting("screenshotDirectory", "~/Pictures/Screenshots")
-    readonly property string recordingFolder: ShellState.setting("recordingDirectory", "~/Videos/Recordings")
+    readonly property string screenshotFolder: ShellState.setting("screenshotDirectory")
+    readonly property string recordingFolder: ShellState.setting("recordingDirectory")
     function capture() {
         if (pending || !Backend.ready || missingTool)
             return;
@@ -255,7 +255,7 @@ FocusScope {
                         enabled: !root.pending
                         model: [0, 3, 5, 10].map(seconds => ({key: seconds, text: seconds === 0 ? "Off" : seconds + " s",
                                                                accessibleName: seconds === 0 ? "No delay" : seconds + " seconds"}))
-                        current: ShellState.setting("captureDelay", 0)
+                        current: ShellState.setting("captureDelay")
                         onActivated: key => ShellState.setSetting("captureDelay", key)
                     }
                 }

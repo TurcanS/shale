@@ -9,10 +9,10 @@ import "../components" as C
 ColumnLayout {
     id: root
     spacing: 8
-    readonly property var layout: BarItems.layout(ShellState.setting("barLayout", {}))
+    readonly property var layout: BarItems.layout(ShellState.setting("barLayout"))
     readonly property var zoneNames: ({left: "Left", center: "Center", right: "Right", hidden: "Hidden"})
     readonly property var order: ["left", "center", "right"]
-    readonly property bool edge: ShellState.setting("barStyle", "floating") === "edge"
+    readonly property bool edge: ShellState.setting("barStyle") === "edge"
     // Items that only show while something happens; the preview leaves them out.
     readonly property var passing: ["recording", "privacy", "media", "focus", "timer", "stayAwake", "keyboard", "vpn"]
     function save(value) {
@@ -20,7 +20,7 @@ ColumnLayout {
     }
     // `id` taken out of where it is and put in `zone` at `index`, counted without it.
     function place(id, zone, index) {
-        const current = BarItems.layout(ShellState.setting("barLayout", {}));
+        const current = BarItems.layout(ShellState.setting("barLayout"));
         for (const name of Object.keys(current)) {
             const at = current[name].indexOf(id);
             if (at >= 0)
@@ -43,7 +43,7 @@ ColumnLayout {
     // Shown again, an item goes back to the end of the zone it comes in.
     function setShown(id, shown) {
         const item = BarItems.find(id);
-        save(BarItems.moved(ShellState.setting("barLayout", {}), id, shown ? item.zone : "hidden", 0));
+        save(BarItems.moved(ShellState.setting("barLayout"), id, shown ? item.zone : "hidden", 0));
     }
     // Where a dragged item may land: the left, center and right groups.
     function targets() {
@@ -65,7 +65,7 @@ ColumnLayout {
         // The pages: a module pill with the current page stretched and lit, as dots or numbers.
         Rectangle {
             id: pages
-            readonly property bool dots: ShellState.setting("workspaceStyle", "dots") === "dots"
+            readonly property bool dots: ShellState.setting("workspaceStyle") === "dots"
             visible: part.itemId === "workspaces"
             width: pageRow.implicitWidth + 12
             height: 20
@@ -102,14 +102,14 @@ ColumnLayout {
         Row {
             id: clockRow
             readonly property date sample: new Date(2026, 9, 25, 14, 30, 5)
-            readonly property bool seconds: ShellState.setting("clockSeconds", false)
-            readonly property string style: ShellState.setting("clockFormat", "date-time")
+            readonly property bool seconds: ShellState.setting("clockSeconds")
+            readonly property string style: ShellState.setting("clockFormat")
             visible: part.itemId === "clock"
             anchors.centerIn: parent
             spacing: 5
             C.Label {
                 anchors.verticalCenter: parent.verticalCenter
-                text: Qt.formatDateTime(clockRow.sample, ShellState.setting("clock24h", true) ? (clockRow.seconds ? "HH:mm:ss" : "HH:mm") : (clockRow.seconds ? "h:mm:ss AP" : "h:mm AP"))
+                text: Qt.formatDateTime(clockRow.sample, ShellState.setting("clock24h") ? (clockRow.seconds ? "HH:mm:ss" : "HH:mm") : (clockRow.seconds ? "h:mm:ss AP" : "h:mm AP"))
                 font.pixelSize: 9
                 font.weight: 650
                 font.features: ({"tnum": 1})
@@ -313,7 +313,7 @@ ColumnLayout {
             label: "Style"
             description: "Floating keeps 8 px from the screen edges"
             model: [{key: "floating", text: "Floating"}, {key: "edge", text: "Edge to edge"}]
-            current: ShellState.setting("barStyle", "floating")
+            current: ShellState.setting("barStyle")
             onActivated: key => ShellState.setSetting("barStyle", key)
         }
         C.ChoiceRow {
@@ -321,7 +321,7 @@ ColumnLayout {
             label: "Clock"
             description: "What the clock shows beside the time"
             model: [{key: "time", text: "Time"}, {key: "day-time", text: "Day"}, {key: "date-time", text: "Date"}]
-            current: ShellState.setting("clockFormat", "date-time")
+            current: ShellState.setting("clockFormat")
             onActivated: key => ShellState.setSetting("clockFormat", key)
         }
         C.SettingToggle {
@@ -334,7 +334,7 @@ ColumnLayout {
             label: "Pages"
             description: "How the pages on a screen are drawn"
             model: [{key: "numbers", text: "Numbers"}, {key: "dots", text: "Dots"}]
-            current: ShellState.setting("workspaceStyle", "dots")
+            current: ShellState.setting("workspaceStyle")
             onActivated: key => ShellState.setSetting("workspaceStyle", key)
         }
         C.ChoiceRow {
@@ -342,7 +342,7 @@ ColumnLayout {
             label: "Empty pages"
             description: "Keep the first ones on the bar even without windows"
             model: [{key: 0, text: "Hide"}, {key: 5, text: "1–5"}, {key: 10, text: "1–10"}]
-            current: ShellState.setting("workspaceSlots", 0)
+            current: ShellState.setting("workspaceSlots")
             onActivated: key => ShellState.setSetting("workspaceSlots", key)
         }
         C.ChoiceRow {
@@ -350,7 +350,7 @@ ColumnLayout {
             label: "Tray icons"
             description: "The rest open from the tray button"
             model: [{key: -1, text: "Auto", hint: "More on wider screens"}, {key: 0, text: "0"}, {key: 1, text: "1"}, {key: 2, text: "2"}, {key: 3, text: "3"}, {key: 5, text: "5"}]
-            current: ShellState.setting("trayIcons", -1)
+            current: ShellState.setting("trayIcons")
             onActivated: key => ShellState.setSetting("trayIcons", key)
         }
         C.ChoiceRow {
@@ -358,7 +358,7 @@ ColumnLayout {
             label: "Battery percentage"
             description: "Low battery always shows it"
             model: [{key: "auto", text: "Auto", hint: "Hidden on narrow screens"}, {key: "always", text: "Always"}, {key: "never", text: "Never"}]
-            current: ShellState.setting("batteryPercent", "auto")
+            current: ShellState.setting("batteryPercent")
             onActivated: key => ShellState.setSetting("batteryPercent", key)
         }
     }
@@ -371,19 +371,16 @@ ColumnLayout {
             text: "Hide bar over fullscreen windows"
             description: "It comes back when the window leaves fullscreen"
             key: "hideFullscreen"
-            fallback: true
         }
         C.SettingToggle {
             text: "Show what's playing in the bar"
             description: "Cover and title, on bars wider than 1100 px"
             key: "barMedia"
-            fallback: true
         }
         C.SettingToggle {
             text: "Show a card when the track changes"
             description: "Title and artist for a moment"
             key: "trackChangeCard"
-            fallback: true
         }
     }
     C.SectionHeader {
@@ -399,9 +396,9 @@ ColumnLayout {
                 flat: true
                 text: modelData.name
                 description: modelData.model || ""
-                selected: ShellState.setting("hiddenOutputs", []).indexOf(modelData.name) < 0
+                selected: ShellState.setting("hiddenOutputs").indexOf(modelData.name) < 0
                 onClicked: {
-                    const hidden = ShellState.setting("hiddenOutputs", []);
+                    const hidden = ShellState.setting("hiddenOutputs");
                     // The last bar stays: without one there is no way back here but a shortcut.
                     if (hidden.indexOf(modelData.name) < 0 && Quickshell.screens.every(screen => screen.name === modelData.name || hidden.indexOf(screen.name) >= 0)) {
                         ShellState.message("One screen keeps its bar", "info");

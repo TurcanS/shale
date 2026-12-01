@@ -35,7 +35,7 @@ FocusScope {
     property double nowMs: Date.now()
     property real contentProgress: 1
     // "ask" until chosen here; nothing is recorded or shown unless it's "on".
-    readonly property string tracking: ShellState.setting("activityTracking", "ask")
+    readonly property string tracking: ShellState.setting("activityTracking")
     readonly property date selected: new Date(selectedDate + "T12:00:00")
     // Weeks start on the locale's first day, as in the Calendar.
     readonly property int weekStart: ShellState.firstDayOfWeek

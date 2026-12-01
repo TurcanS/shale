@@ -12,7 +12,7 @@ ColumnLayout {
             label: "Recording sound"
             description: "What a screen recording hears"
             model: [{key: "none", text: "None"}, {key: "system", text: "System"}, {key: "microphone", text: "Microphone"}]
-            current: ShellState.setting("recordAudio", "none")
+            current: ShellState.setting("recordAudio")
             onActivated: key => ShellState.setSetting("recordAudio", key)
         }
         C.ChoiceRow {
@@ -20,7 +20,7 @@ ColumnLayout {
             label: "Screenshot delay"
             description: "Time to set the screen up first"
             model: [0, 3, 5, 10].map(seconds => ({key: seconds, text: seconds ? seconds + " s" : "None"}))
-            current: ShellState.setting("captureDelay", 0)
+            current: ShellState.setting("captureDelay")
             onActivated: key => ShellState.setSetting("captureDelay", key)
         }
     }
@@ -30,13 +30,11 @@ ColumnLayout {
             label: "Screenshot folder"
             note: "Saved screenshots go here"
             key: "screenshotDirectory"
-            fallback: "~/Pictures/Screenshots"
         }
         C.FolderField {
             label: "Recording folder"
             note: "Screen recordings go here"
             key: "recordingDirectory"
-            fallback: "~/Videos/Recordings"
         }
     }
 }

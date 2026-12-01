@@ -124,7 +124,7 @@ Scope {
     // Long enough for the style's unlock animation: the particles burst apart, the classic screen fades.
     Timer {
         id: unlockDelay
-        interval: Theme.reduced ? 0 : ShellState.setting("lockStyle", "particles") === "classic" ? 180 : Theme.lowPower ? 600 : 1000
+        interval: Theme.reduced ? 0 : ShellState.setting("lockStyle") === "classic" ? 180 : Theme.lowPower ? 600 : 1000
         onTriggered: {
             ShellState.unlockShell();
             root.unlocking = false;

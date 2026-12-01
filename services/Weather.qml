@@ -7,8 +7,8 @@ import "../core"
 // so asking every 10 minutes only reaches the network when it is due. Nothing is asked until a city is chosen.
 QtObject {
     id: root
-    readonly property var location: ShellState.setting("weatherLocation", {})
-    readonly property string units: ShellState.setting("weatherUnits", "metric")
+    readonly property var location: ShellState.setting("weatherLocation")
+    readonly property string units: ShellState.setting("weatherUnits")
     // Changes with the city or the units; a forecast for the old ones is dropped.
     readonly property string key: location && location.name ? location.latitude + "," + location.longitude + "," + units : ""
     property var forecast: null

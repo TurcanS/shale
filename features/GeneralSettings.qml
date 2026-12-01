@@ -13,14 +13,13 @@ ColumnLayout {
             text: "24-hour clock"
             description: "Everywhere Shale shows the time"
             key: "clock24h"
-            fallback: true
         }
         C.ChoiceRow {
             settingKey: "weekStart"
             label: "Week starts on"
             description: "In the calendar and Activity"
             model: [{key: "locale", text: "Auto", hint: "As your language and region have it"}, {key: "monday", text: "Mon"}, {key: "sunday", text: "Sun"}, {key: "saturday", text: "Sat"}]
-            current: ShellState.setting("weekStart", "locale")
+            current: ShellState.setting("weekStart")
             onActivated: key => ShellState.setSetting("weekStart", key)
         }
         C.ChoiceRow {
@@ -28,7 +27,7 @@ ColumnLayout {
             label: "Weather units"
             description: "Temperature and wind"
             model: [{key: "metric", text: "°C, km/h"}, {key: "imperial", text: "°F, mph"}]
-            current: ShellState.setting("weatherUnits", "metric")
+            current: ShellState.setting("weatherUnits")
             onActivated: key => ShellState.setSetting("weatherUnits", key)
         }
     }
@@ -39,11 +38,11 @@ ColumnLayout {
             label: "Web search"
             description: "Type ? in Find"
             model: [{key: "duckduckgo", text: "DuckDuckGo"}, {key: "google", text: "Google"}, {key: "brave", text: "Brave"}]
-            current: ShellState.setting("searchEngine", "duckduckgo")
+            current: ShellState.setting("searchEngine")
             onActivated: key => ShellState.setSetting("searchEngine", key)
         }
         C.ChoiceRow {
-            readonly property string chosen: ShellState.setting("terminal", "auto")
+            readonly property string chosen: ShellState.setting("terminal")
             readonly property var installed: Backend.capabilities.terminals || []
             settingKey: "terminal"
             label: "Terminal"
@@ -62,7 +61,6 @@ ColumnLayout {
             text: "Check for updates"
             description: "Asks GitHub every 12 hours. Control shows what a new version changes."
             key: "updateCheck"
-            fallback: true
         }
     }
     C.SectionHeader { text: "History" }
@@ -70,7 +68,7 @@ ColumnLayout {
         C.OpenRow {
             id: findHistory
             // What Find remembers: how often apps and emoji were picked, and commands run with >.
-            readonly property int count: Object.keys(ShellState.setting("appUsage", {})).length + Object.keys(ShellState.setting("emojiUsage", {})).length + ShellState.setting("runHistory", []).length
+            readonly property int count: Object.keys(ShellState.setting("appUsage")).length + Object.keys(ShellState.setting("emojiUsage")).length + ShellState.setting("runHistory").length
             label: "Find history"
             description: count ? "The apps, emoji and commands Find puts first. Pinned apps stay." : "Nothing remembered yet"
             action: "Clear"

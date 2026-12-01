@@ -39,6 +39,9 @@ import weather
 import units
 import shortcuts
 import update
+import power
+import settings_schema
+from settings_schema import DEFAULTS, PRIVATE_KEYS, RESTORE_KEEPS, TERMINALS
 
 def airdrop_command():
     """The `airdrop` CLI (AirDrop for Linux) as an absolute path, or "" when it isn't installed. ~/.local/bin is often
@@ -89,41 +92,6 @@ def staged_item(text):
     return {"path": str(path), "name": path.name or str(path), "size": size, "dir": path.is_dir(), "kind": file_kind(path)}
 
 
-def user_dir(name, fallback, home=None):
-    """An XDG user directory such as PICTURES from user-dirs.dirs (localized, e.g. ~/Bilder), as ~/path."""
-    home = home or Path.home()
-    config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "user-dirs.dirs"
-    try:
-        lines = config.read_text().splitlines()
-    except OSError:
-        return fallback
-    for line in lines:
-        match = re.fullmatch(rf'XDG_{name}_DIR="(.*)"', line.strip())
-        if not match:
-            continue
-        path = Path(match[1].replace("$HOME", str(home)))
-        if not path.is_absolute() or path == home:
-            return fallback  # xdg-user-dirs points a disabled directory at $HOME itself
-        return "~/" + str(path.relative_to(home)) if path.is_relative_to(home) else str(path)
-    return fallback
-
-DEFAULTS = {"version": 1, "reducedMotion": False, "motion": "lively", "clock24h": True,
-            "dnd": False, "amplification": False, "persistNotifications": False,
-            "fontSize": 14, "panelSize": 85, "batterySaving": False, "saverRefresh": True, "chargeMode": "", "chargeLimit": 0, "windowPreviews": True,
-            "hideFullscreen": True, "hiddenOutputs": [], "pinnedApps": [], "appUsage": {}, "captureDelay": 0,
-            "accentColor": "#9ad6c6", "surfaceTone": "charcoal", "accentFromWallpaper": False, "accentManual": "#9ad6c6",
-            "eqEnabled": False, "eqPreset": "flat", "eqBands": [0] * len(equalizer.BANDS), "visualizer": True, "barMedia": True, "trackChangeCard": True, "mediaRemaining": False,
-            "weatherLocation": {}, "weatherUnits": "metric", "updateCheck": True, "emojiUsage": {}, "searchEngine": "duckduckgo", "lockScreen": "builtin", "lockStyle": "particles", "bluetoothAutoConnect": [],
-            "recordAudio": "none", "activityTracking": "ask", "systemWindow": 60,
-            "focusMinutes": 25, "focusSession": {}, "timers": [], "runHistory": [],
-            "widgets": False, "widgetCards": ["clock", "sky", "note", "system"], "widgetSaved": [], "widgetCorner": "bottom-left",
-            "barLayout": {}, "controlLayout": {}, "clockFormat": "date-time", "clockSeconds": False, "workspaceStyle": "dots",
-            "workspaceSlots": 0, "trayIcons": -1, "batteryPercent": "auto", "barStyle": "floating", "weekStart": "locale", "terminal": "auto", "shortcuts": {},
-            "screenshotDirectory": user_dir("PICTURES", "~/Pictures") + "/Screenshots",
-            "recordingDirectory": user_dir("VIDEOS", "~/Videos") + "/Recordings",
-            "wallpaperDirectory": user_dir("PICTURES", "~/Pictures") + "/Wallpapers", "wallpaperFit": "cover", "activityKeep": 0, "quietHours": [],
-            "airdropMode": "off", "airdropAsk": "ask", "airdropTimeout": 60,
-            "airdropFolder": user_dir("DOWNLOAD", "~/Downloads") + "/AirDrop"}
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "shale/config.json"
 RUNTIME = runtime_base() / "shale"
 STATE = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state"))) / "shale"
@@ -135,46 +103,9 @@ HYPR = Path.home() / ".config/hypr"
 SHALE_COMMAND = str(Path.home() / ".local/bin/shale")
 
 BUILTIN_PANEL = re.compile(r"(eDP|LVDS|DSI)-[A-Za-z0-9-]+")
-SEARCH_ENGINES = ("duckduckgo", "google", "brave")
 # wf-recorder records one PulseAudio source. Given none it takes the default source, the microphone,
 # so system audio names the default output's monitor.
 RECORD_AUDIO = {"none": None, "system": "@DEFAULT_MONITOR@", "microphone": "@DEFAULT_SOURCE@"}
-# "ask" until the user chooses in the Activity panel; nothing is recorded until "on".
-# Bar items and control center parts, as core/barItems.js and core/controlItems.js name them. A layout lists
-# only what the user arranged; the shell puts anything it doesn't mention in its default place.
-BAR_ITEMS = ("workspaces", "windowTitle", "clock", "media", "tray", "recording", "privacy", "focus", "timer",
-             "stayAwake", "airdrop", "keyboard", "vpn", "wifi", "audio", "battery", "notifications", "control",
-             # No longer on the bar, but layouts saved before may still list them; the shell skips them.
-             "launcher", "wallpapers", "lock")
-# Never hidden: what is recording or listening stays visible, and the control center leads back to Settings.
-BAR_REQUIRED = ("recording", "privacy", "control")
-CONTROL_TILES = ("wifi", "bluetooth", "airdrop", "dnd", "awake", "grayscale", "lid")
-CONTROL_SECTIONS = ("focus", "levels", "media")
-CONTROL_FOOTER = ("capture", "settings", "lock", "session")
-# Desktop widget cards, as core/parts.js names them, and the corners they can sit in.
-WIDGET_CARDS = ("clock", "sky", "note", "system", "player", "timers")
-WIDGET_CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
-MAX_WIDGET_CARDS = 6
-# Personal history and state, and this computer's folders and screens; a settings export leaves them out and an
-# import ignores them, so a file from elsewhere can't redirect where screenshots, recordings or downloads are saved,
-# hide a bar here, or turn activity recording on without the question the Activity panel asks.
-PRIVATE_KEYS = ("appUsage", "emojiUsage", "runHistory", "pinnedApps", "focusSession", "timers", "weatherLocation",
-                "screenshotDirectory", "recordingDirectory", "wallpaperDirectory", "airdropFolder", "bluetoothAutoConnect",
-                "activityTracking", "hiddenOutputs")
-# What a restore of the settings from before leaves as it is now: shortcuts are bound in the compositor, and a
-# session or timer from then would be stale.
-RESTORE_KEEPS = ("shortcuts", "focusSession", "timers")
-# How each terminal takes a command to run; $TERMINAL is assumed to follow the common -e convention.
-TERMINALS = (("xdg-terminal-exec",), ("foot",), ("kitty",), ("alacritty", "-e"), ("wezterm", "start", "--"),
-             ("ghostty", "-e"), ("konsole", "-e"), ("gnome-terminal", "--"))
-ACTIVITY_TRACKING = ("ask", "on", "off")
-# Days of activity kept; 0 keeps everything until it is cleared.
-ACTIVITY_KEEP = (0, 30, 90, 365)
-# AirDrop (the optional `airdrop` command): what runs when the shell starts (Visible is never restored, it is for ten
-# minutes at a time), whether to ask before saving, and how long a question waits before it declines.
-AIRDROP_MODES = ("off", "background")
-AIRDROP_ASK = ("ask", "all")
-AIRDROP_TIMEOUTS = (30, 60, 120, 300)
 
 def keyboard_state(devices):
     """The layouts of the main keyboard from `hyprctl devices -j`: {layouts: [{code, variant}], index, name}."""
@@ -215,13 +146,6 @@ def file_results(output, query, home, limit=40):
                         "rank": (name.lower() != term, not name.lower().startswith(term), path.count("/"), len(path))})
     results.sort(key=lambda item: item["rank"])
     return [{key: value for key, value in item.items() if key != "rank"} for item in results[:limit]]
-
-def accent_luminance(value):
-    if type(value) is not str or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
-        return None
-    channels = [int(value[index:index + 2], 16) / 255 for index in (1, 3, 5)]
-    linear = [channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4 for channel in channels]
-    return sum(weight * channel for weight, channel in zip((0.2126, 0.7152, 0.0722), linear))
 
 # Room for album art sent inline as a data: URL (media.art caps the decoded image at 5 MB).
 REQUEST_LIMIT = 8 * 1024 * 1024
@@ -281,157 +205,10 @@ def atomic_json(path, value):
         if os.path.exists(name):
             os.unlink(name)
 
-def is_time(value):
-    """A positive epoch time in milliseconds, as JavaScript's Date.now() gives it."""
-    return type(value) in (int, float) and math.isfinite(value) and 0 < value < 1e14
-
-def check_ids(lists, known, what):
-    """Lists of IDs from `known`, none repeated across them."""
-    if not all(isinstance(ids, list) for ids in lists):
-        raise BackendError("invalid", f"Incorrect {what}.")
-    ids = [item for items in lists for item in items]
-    if not all(isinstance(item, str) and item in known for item in ids) or len(ids) != len(set(ids)):
-        raise BackendError("invalid", f"Incorrect {what}.")
-
-def check_names(value, count, length):
-    """A list of up to `count` different, non-empty strings of up to `length` characters."""
-    return (len(value) <= count and all(isinstance(item, str) and 0 < len(item) <= length for item in value)
-            and len(set(value)) == len(value))
-
-def check_counts(value, count, length):
-    """How often something was used: up to `count` names, each with a whole number up to 1000 (the shell's cap)."""
-    return len(value) <= count and all(isinstance(name, str) and 0 < len(name) <= length and type(uses) is int
-                                       and 0 <= uses <= 1000 for name, uses in value.items())
-
 def check_setting(key, value):
     """Raises an "invalid" error for a value of a known setting that the shell can't use."""
-    if type(value) is not type(DEFAULTS[key]):
-        raise BackendError("invalid", f"Incorrect type for {key}.")
-    if key == "version" and value != 1:
-        raise BackendError("invalid", "Unsupported settings version.")
-    if key == "fontSize" and value not in (12, 14, 16, 18):
-        raise BackendError("invalid", "Choose a supported text size.")
-    if key == "panelSize" and value not in (80, 85, 90, 100):
-        raise BackendError("invalid", "Choose a supported panel size.")
-    if key == "captureDelay" and value not in (0, 3, 5, 10):
-        raise BackendError("invalid", "Choose a supported capture delay.")
-    if key == "surfaceTone" and value not in ("charcoal", "midnight", "warm"):
-        raise BackendError("invalid", "Choose a supported surface tone.")
-    if key == "motion" and value not in ("calm", "lively", "playful"):
-        raise BackendError("invalid", "Choose Calm, Lively or Playful motion.")
-    if key in ("accentColor", "accentManual") and ((luminance := accent_luminance(value)) is None or luminance < 0.28):
-        raise BackendError("invalid", "Choose a brighter six-digit hex colour.")
-    if key == "airdropMode" and value not in AIRDROP_MODES:
-        raise BackendError("invalid", "Choose Off or Background for AirDrop.")
-    if key == "airdropAsk" and value not in AIRDROP_ASK:
-        raise BackendError("invalid", "Choose whether AirDrop asks first.")
-    if key == "airdropTimeout" and value not in AIRDROP_TIMEOUTS:
-        raise BackendError("invalid", "Choose how long AirDrop waits for an answer.")
-    if key in ("screenshotDirectory", "recordingDirectory", "wallpaperDirectory", "airdropFolder") and (
-            not (value.startswith("~/") or value.startswith("/")) or re.search(r"[\0\r\n]", value) or len(value) > 4096):
-        raise BackendError("invalid", "Folders must be absolute paths or start with ~/.")
-    if key == "wallpaperFit" and value not in wallpaper.FITS:
-        raise BackendError("invalid", "Choose how the wallpaper fits the screen.")
-    # [from, to] in whole hours; [] when off. 22 to 7 runs over midnight.
-    if key == "quietHours" and value and not (len(value) == 2 and all(type(hour) is int and 0 <= hour <= 23 for hour in value)
-                                               and value[0] != value[1]):
-        raise BackendError("invalid", "Choose when quiet hours start and end.")
-    if key == "activityKeep" and value not in ACTIVITY_KEEP:
-        raise BackendError("invalid", "Choose how long to keep activity.")
-    if key == "systemWindow" and value not in (60, 300):
-        raise BackendError("invalid", "Choose one minute or five for the system monitor.")
-    if key == "hiddenOutputs" and not check_names(value, 16, 64):
-        raise BackendError("invalid", "Incorrect list of screens without a bar.")
-    if key == "pinnedApps" and not check_names(value, 200, 300):
-        raise BackendError("invalid", "Incorrect pinned apps.")
-    # The shell keeps the 200 most used apps and the 60 most used emoji.
-    if key == "appUsage" and not check_counts(value, 250, 300):
-        raise BackendError("invalid", "Incorrect app history.")
-    if key == "emojiUsage" and not check_counts(value, 100, 64):
-        raise BackendError("invalid", "Incorrect emoji history.")
-    if key == "eqPreset" and value not in (*equalizer.PRESETS, "custom"):
-        raise BackendError("invalid", "Choose a supported equalizer preset.")
-    if key == "lockScreen" and value not in ("builtin", "hyprlock"):
-        raise BackendError("invalid", "Choose the built-in lock screen or hyprlock.")
-    if key == "lockStyle" and value not in ("particles", "classic"):
-        raise BackendError("invalid", "Choose the particle or classic lock screen.")
-    if key == "bluetoothAutoConnect" and (len(value) > 32 or not all(isinstance(a, str) and bluetooth_keep.ADDRESS.match(a) for a in value)
-                                          or len(set(value)) != len(value)):
-        raise BackendError("invalid", "Choose Bluetooth devices by their address.")
-    if key == "searchEngine" and value not in SEARCH_ENGINES:
-        raise BackendError("invalid", "Choose a supported search engine.")
-    if key == "weatherUnits" and value not in weather.UNITS:
-        raise BackendError("invalid", "Choose metric or imperial units.")
-    if key == "recordAudio" and value not in RECORD_AUDIO:
-        raise BackendError("invalid", "Choose system audio, the microphone or no audio.")
-    if key == "activityTracking" and value not in ACTIVITY_TRACKING:
-        raise BackendError("invalid", "Choose whether to record activity.")
-    if key == "focusMinutes" and value not in (25, 50, 90):
-        raise BackendError("invalid", "Choose a supported focus length.")
-    # "recorded": where Activity's record already ends, for a session resumed with Undo. "paused": when a paused
-    # session stopped counting down; "pausedFor": how long it was paused before, which its ring leaves out.
-    if key == "focusSession" and value and not ({"started", "ends"} <= set(value) <= {"started", "ends", "recorded", "paused", "pausedFor"}
-                                                and all(is_time(value[k]) for k in value) and value["started"] < value["ends"]
-                                                and value["started"] <= value.get("recorded", value["started"]) <= value["ends"]
-                                                and value["started"] <= value.get("paused", value["started"]) <= value["ends"]
-                                                and value.get("pausedFor", 0) < value["ends"] - value["started"]):
-        raise BackendError("invalid", "Incorrect focus session.")
-    if key == "timers" and (len(value) > 10 or not all(isinstance(t, dict) and set(t) == {"label", "ends", "seconds"}
-                                                         and isinstance(t["label"], str) and len(t["label"]) <= 60
-                                                         and is_time(t["ends"]) and type(t["seconds"]) is int and 0 < t["seconds"] <= 86400
-                                                         for t in value)):
-        raise BackendError("invalid", "Incorrect timers.")
-    if key == "runHistory" and (len(value) > 20 or not all(isinstance(c, str) and 0 < len(c) <= 500 for c in value)):
-        raise BackendError("invalid", "Incorrect command history.")
-    if key == "barLayout":
-        if not set(value) <= {"left", "center", "right", "hidden"}:
-            raise BackendError("invalid", "Incorrect bar layout.")
-        check_ids(list(value.values()), BAR_ITEMS, "bar layout")
-        if set(value.get("hidden", [])) & set(BAR_REQUIRED):
-            raise BackendError("invalid", "The recording, privacy and Control items can't be hidden.")
-    if key == "controlLayout":
-        if not set(value) <= {"tiles", "hiddenTiles", "sections", "footer", "hiddenFooter"}:
-            raise BackendError("invalid", "Incorrect Control layout.")
-        check_ids([value.get("tiles", []), value.get("hiddenTiles", [])], CONTROL_TILES, "Control tiles")
-        check_ids([value.get("footer", []), value.get("hiddenFooter", [])], CONTROL_FOOTER, "Control buttons")
-        sections = value.get("sections", {})
-        if not isinstance(sections, dict) or not set(sections) <= set(CONTROL_SECTIONS) or not all(type(v) is bool for v in sections.values()):
-            raise BackendError("invalid", "Incorrect Control sections.")
-        if "settings" in value.get("hiddenFooter", []):
-            raise BackendError("invalid", "The Settings button can't be hidden.")
-    if key in ("widgetCards", "widgetSaved") and (len(value) > MAX_WIDGET_CARDS or not all(isinstance(card, str) and card in WIDGET_CARDS for card in value)
-                                 or len(set(value)) != len(value)):
-        raise BackendError("invalid", f"Choose up to {MAX_WIDGET_CARDS} widget cards, each once.")
-    if key == "widgetCorner" and value not in WIDGET_CORNERS:
-        raise BackendError("invalid", "Choose a corner for the widgets.")
-    if key == "clockFormat" and value not in ("time", "day-time", "date-time"):
-        raise BackendError("invalid", "Choose a supported clock format.")
-    if key == "workspaceStyle" and value not in ("numbers", "dots"):
-        raise BackendError("invalid", "Choose numbers or dots.")
-    if key == "workspaceSlots" and value not in (0, 5, 10):
-        raise BackendError("invalid", "Choose how many pages to show.")
-    if key == "trayIcons" and not -1 <= value <= 5:
-        raise BackendError("invalid", "Choose up to five tray icons.")
-    # "" and 0: Shale leaves the firmware's choice alone.
-    if key == "chargeMode" and value not in ("", *CHARGE_MODES):
-        raise BackendError("invalid", "Choose a charging mode this battery offers.")
-    if key == "chargeLimit" and value not in (0, *CHARGE_LIMITS):
-        raise BackendError("invalid", "Choose a level for charging to stop at.")
-    if key == "batteryPercent" and value not in ("auto", "always", "never"):
-        raise BackendError("invalid", "Choose when to show the battery percentage.")
-    if key == "barStyle" and value not in ("floating", "edge"):
-        raise BackendError("invalid", "Choose a floating or edge-to-edge bar.")
-    if key == "weekStart" and value not in ("locale", "monday", "sunday", "saturday"):
-        raise BackendError("invalid", "Choose the first day of the week.")
-    if key == "terminal" and value != "auto" and value not in (prefix[0] for prefix in TERMINALS):
-        raise BackendError("invalid", "Choose a supported terminal.")
     try:
-        if key == "weatherLocation":
-            weather.validate_location(value)
-        if key == "eqBands":
-            equalizer.validate(value)
-        if key == "shortcuts":
-            shortcuts.check(value)
+        settings_schema.check(key, value)
     except ValueError as error:
         raise BackendError("invalid", str(error)) from None
 
@@ -903,9 +680,7 @@ def pin_data(pin):
 POWER_MAX_UNIT = Path("/etc/systemd/system/shale-power-max.service")
 # Installed by scripts/install-battery.py: shale-charge@<choice>.service sets how the battery charges.
 CHARGE_UNIT = Path("/etc/systemd/system/shale-charge@.service")
-# The kernel's charge types Shale offers (Custom and Bypass belong to other tools); the levels charging can stop at.
-CHARGE_MODES = ("Standard", "Long_Life", "Fast", "Adaptive", "Trickle")
-CHARGE_LIMITS = (60, 70, 80, 90, 100)
+CHARGE_MODES, CHARGE_LIMITS = power.CHARGE_MODES, power.CHARGE_LIMITS
 
 
 def charge_controls():

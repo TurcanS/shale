@@ -10,11 +10,11 @@ import "../components" as C
 // until a city is chosen.
 Rectangle {
     id: root
-    readonly property var location: ShellState.setting("weatherLocation", {})
+    readonly property var location: ShellState.setting("weatherLocation")
     readonly property bool hasLocation: !!preview || (!!location && !!location.name)
     // Changes with the city, so the forecast is fetched again for the new one.
     readonly property string locationKey: hasLocation && !preview ? location.latitude + "," + location.longitude : ""
-    readonly property string units: ShellState.setting("weatherUnits", "metric")
+    readonly property string units: ShellState.setting("weatherUnits")
     // Fixed data for UI previews; disables all requests.
     property var preview: null
     property var previewResults: null

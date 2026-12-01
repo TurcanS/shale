@@ -14,7 +14,7 @@ Rectangle {
     // The bar this item is on: its screen, layout, weather and helpers.
     required property var bar
     readonly property bool shown: true
-    readonly property bool dots: ShellState.setting("workspaceStyle", "dots") === "dots"
+    readonly property bool dots: ShellState.setting("workspaceStyle") === "dots"
     // Each page's slot includes the 5 px gap after it; the current page stretches. syncWorkspaces() always lists the
     // active page, so the stretch follows activeId: the list's currentIndex moves while it applies inserts, and
     // reading it here made a binding loop.
@@ -51,7 +51,7 @@ Rectangle {
     ListView {
         id: strip
         // Empty pages 1…N shown as well, unless they belong to another screen.
-        readonly property int slots: ShellState.setting("workspaceSlots", 0)
+        readonly property int slots: ShellState.setting("workspaceSlots")
         readonly property int activeId: bar.monitor ? bar.monitor.id : (Services.focusedWorkspace ? Services.focusedWorkspace.id : 1)
         readonly property var occupied: Services.workspaces.filter(w => w.id > 0 && w.monitor && w.monitor.name === bar.outputName && (w.id === activeId || Services.windows.some(win => win.workspace && win.workspace.id === w.id))).sort((a, b) => a.id - b.id)
         function syncWorkspaces() {

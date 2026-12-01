@@ -16,8 +16,8 @@ ColumnLayout {
     property bool active: false
     readonly property var player: Services.player
     readonly property bool playing: !!player && player.isPlaying
-    readonly property bool showRemaining: ShellState.setting("mediaRemaining", false)
-    readonly property bool visualizerOn: ShellState.setting("visualizer", true)
+    readonly property bool showRemaining: ShellState.setting("mediaRemaining")
+    readonly property bool visualizerOn: ShellState.setting("visualizer")
     readonly property bool seekable: !!player && player.lengthSupported && player.positionSupported && player.length > 0
     function timeLabel(seconds) {
         return Format.clock(seconds);

@@ -7,9 +7,9 @@ BarKey {
     id: clockKey
     // The bar this item is on: its screen, layout, weather and helpers.
     required property var bar
-    readonly property bool seconds: ShellState.setting("clockSeconds", false)
-    readonly property string style: ShellState.setting("clockFormat", "date-time")
-    readonly property string time: Qt.formatDateTime(bar.now, ShellState.setting("clock24h", true) ? (seconds ? "HH:mm:ss" : "HH:mm") : (seconds ? "h:mm:ss AP" : "h:mm AP"))
+    readonly property bool seconds: ShellState.setting("clockSeconds")
+    readonly property string style: ShellState.setting("clockFormat")
+    readonly property string time: Qt.formatDateTime(bar.now, ShellState.setting("clock24h") ? (seconds ? "HH:mm:ss" : "HH:mm") : (seconds ? "h:mm:ss AP" : "h:mm AP"))
     readonly property string day: style === "time" ? "" : Qt.formatDateTime(bar.now, style === "date-time" ? "ddd d MMM" : "ddd")
     readonly property string temperature: bar.weather && bar.weather.current && bar.weather.current.temperature !== null && bar.weather.current.temperature !== undefined ? bar.weather.current.temperature + "°" : ""
     // In the middle zone it gives up the weather, then the date, before crowding the sides.

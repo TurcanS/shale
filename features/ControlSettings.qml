@@ -8,7 +8,7 @@ import "../components" as C
 ColumnLayout {
     id: root
     spacing: 8
-    readonly property var setting: ShellState.setting("controlLayout", {})
+    readonly property var setting: ShellState.setting("controlLayout")
     readonly property var arrangement: ControlItems.layout(setting)
     function save(value) {
         ShellState.setSetting("controlLayout", value);
