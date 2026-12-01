@@ -5,16 +5,13 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
-import tempfile
 import time
+
+import root_install
+from root_install import SYSTEMCTL, atomic_copy
 
 SCRIPT = Path(__file__).resolve()
 ROOT = SCRIPT.parents[1]
-# What runs as root is named by absolute path: pkexec, used when there's no sudo, starts it with a clean environment.
-PYTHON, SYSTEMCTL = '/usr/bin/python3', '/usr/bin/systemctl'
-# sudo, what people install instead of it, then pkexec: the order install.sh and install.py use.
-ROOT_TOOLS = ('/usr/bin/sudo', '/usr/bin/sudo-rs', '/usr/bin/doas', '/usr/bin/pkexec')
 AS_ROOT = f'sudo python3 {SCRIPT}'
 SOURCE = ROOT / 'integration/tuned'
 ETC = Path('/etc/tuned')
@@ -54,22 +51,6 @@ def report(stopped, done):
 
 def ours(path):
     return '=shale-' in path.read_text()
-
-def atomic_copy(source, target):
-    """Replaces `target` (a symlink there is replaced, never followed) with `source`, which must be a regular file."""
-    if source.is_symlink() or not source.is_file():
-        raise ValueError(f'Not a regular file: {source}')
-    fd, temporary = tempfile.mkstemp(dir=target.parent, prefix='.shale-')
-    try:
-        with os.fdopen(fd, 'wb') as stream:
-            stream.write(source.read_bytes())
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.chmod(temporary, 0o644)
-        os.replace(temporary, target)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
 
 def install(etc, apply=False, driver=DRIVER):
     check_driver(driver)
@@ -126,15 +107,6 @@ def restore(etc, backup, apply=False):
             shutil.rmtree(target, ignore_errors=True)
     report(stopped, 'Restored.')
 
-def elevated(args):
-    """This run again as root through the first of ROOT_TOOLS that is installed, with every path absolute; None
-    without any."""
-    tool = next((tool for tool in ROOT_TOOLS if os.path.exists(tool)), None)
-    if tool is None:
-        return None
-    command = [tool, PYTHON, str(SCRIPT), '--apply', '--etc', str(args.etc.absolute())]
-    return command + (['--restore', str(args.restore.absolute())] if args.restore else [])
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--etc', type=Path, default=Path('/etc/tuned'), help='TuneD configuration directory')
@@ -142,13 +114,9 @@ def main():
     parser.add_argument('--restore', type=Path, metavar='PPD_BACKUP')
     args = parser.parse_args()
     if args.apply and os.geteuid() != 0:
-        command = elevated(args)
-        if not command:
-            parser.exit(1, 'Error: --apply needs root, and no sudo, doas or pkexec is installed. Run this as root.\n')
-        if command[0] != ROOT_TOOLS[0]:
-            print(f'sudo is not installed, so this uses {os.path.basename(command[0])}.')
-        sys.stdout.flush()
-        os.execv(command[0], command)
+        # Every path absolute: pkexec starts the run elsewhere.
+        root_install.elevate(SCRIPT, ['--apply', '--etc', str(args.etc.absolute())]
+                             + (['--restore', str(args.restore.absolute())] if args.restore else []), parser)
     # As root only the real TuneD folder: another one could be laid out (symlinks) to make root write or read
     # elsewhere. Other folders work without --apply, for a preview.
     if args.apply and os.geteuid() == 0 and args.etc.resolve() != ETC:

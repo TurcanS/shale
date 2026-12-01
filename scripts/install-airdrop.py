@@ -26,8 +26,7 @@ CHECKOUT = Path.home() / '.local/src/samara'
 # What runs as root is named by absolute path: pkexec starts it with a clean environment.
 PACMAN, SYSTEMCTL, GROUPADD, GPASSWD, INSTALL, IW = (
     '/usr/bin/pacman', '/usr/bin/systemctl', '/usr/bin/groupadd', '/usr/bin/gpasswd', '/usr/bin/install', '/usr/bin/iw')
-# sudo, what people install instead of it, then pkexec: the order install.sh and install.py use.
-ROOT_TOOLS = ('/usr/bin/sudo', '/usr/bin/sudo-rs', '/usr/bin/doas', '/usr/bin/pkexec')
+from root_install import ROOT_TOOLS, root_tool  # noqa: E402
 # Members of this group start AirDrop without a password (the rule shipped with the source, installed here).
 GROUP = 'airdrop'
 RULE_SOURCE = 'packaging/50-airdrop-background.rules.example'
@@ -209,7 +208,7 @@ def _members(name):
 
 def privileged():
     """The first of ROOT_TOOLS that is installed."""
-    tool = next((tool for tool in ROOT_TOOLS if os.path.exists(tool)), None)
+    tool = root_tool()
     if tool is None:
         raise ValueError('No sudo, doas or pkexec is installed. As root: pacman -S sudo, then add yourself to the wheel group.')
     return tool

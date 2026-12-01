@@ -36,9 +36,8 @@ BLOCKS = ((MARKER, 'shale.lua'), (WALLPAPER_MARKER, 'shale-wallpaper.lua'))
 OWN = ('shale.lua', 'shale-wallpaper.lua')
 # What runs as root is named by absolute path: pkexec starts it with a clean environment.
 PACMAN, SYSTEMCTL = '/usr/bin/pacman', '/usr/bin/systemctl'
-# How to become root, in the order install.sh tries them too: sudo, what people install instead of it, then pkexec
-# (it asks in the terminal when there is no desktop yet).
-ROOT_TOOLS = ('/usr/bin/sudo', '/usr/bin/sudo-rs', '/usr/bin/doas', '/usr/bin/pkexec')
+# How to become root, in the order install.sh tries them too (pkexec asks in the terminal when there is no desktop yet).
+from root_install import ROOT_TOOLS  # noqa: E402
 # (keys as written in shale.lua, `shale` subcommand, what it opens), from the catalog Settings also shows.
 CATALOG = json.loads((ROOT / 'helpers/shortcuts.json').read_text())
 SHORTCUTS = [(item['keys'], item['action'], 'Shale ' + item['title'][0].lower() + item['title'][1:])
