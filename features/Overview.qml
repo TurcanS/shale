@@ -84,7 +84,7 @@ FocusScope {
     function wallpaper(id) {
         const space = Services.workspaces.find(w => w.id === id);
         const output = space && space.monitor ? space.monitor.name : ShellState.screenName;
-        const active = ShellState.activeWallpapers;
+        const active = Wallpapers.active;
         const path = active[output] || active[Object.keys(active)[0]] || "";
         return path ? "file://" + path.split("/").map(encodeURIComponent).join("/") : "";
     }

@@ -105,7 +105,7 @@ FocusScope {
                 error = "";
                 absorb(result, wanted);
             }
-        }, {owner: root});
+        }, {silent: true, owner: root});
     }
     Timer {
         id: pollTimer

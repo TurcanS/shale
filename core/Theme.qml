@@ -147,7 +147,7 @@ QtObject {
     readonly property int headline: Math.max(22, body + 8)
     readonly property bool reduced: ShellState.setting("reducedMotion")
     // Power saver always trims effects; the setting keeps them trimmed in every mode.
-    readonly property bool lowPower: ShellState.powerSaver || ShellState.setting("batterySaving")
+    readonly property bool lowPower: PowerModes.powerSaver || ShellState.setting("batterySaving")
     readonly property int fast: reduced ? 0 : (lowPower ? 90 : 120)
     readonly property int enter: reduced ? 0 : (lowPower ? 160 : 220)
     readonly property int leave: reduced ? 0 : (lowPower ? 100 : 160)

@@ -23,7 +23,8 @@ QtObject {
     property string lastError: ""
     signal eventReceived(string name, var data)
     // `options.owner`: the page asking. Once it is gone (its panel closed) the answer is dropped instead of reaching
-    // a callback that would touch a destroyed page. `options.silent`: a failure is the caller's to show.
+    // a callback that would touch a destroyed page. `options.silent`: a failure is the caller's to show, and stays out
+    // of Diagnostics' last error; for requests that fail in the ordinary course of typing or polling.
     function request(method, params, callback, options) {
         if (!ready) {
             if (callback)
@@ -55,8 +56,6 @@ QtObject {
             params: params || {}
         }) + "\n");
     }
-    // These fail in the ordinary course of typing or polling; their views show it themselves.
-    readonly property var quietMethods: ["calculator", "units.convert", "files.search", "weather.get", "weather.search", "wallhaven.search", "wallpaperscom.search", "media.art", "system.sample"]
     function receive(line) {
         let msg;
         try {
@@ -72,7 +71,7 @@ QtObject {
         const item = pending[msg.id];
         delete pending[msg.id];
         // An answer to a request that already timed out is late news, not a new error.
-        if (item && !msg.ok && msg.error && msg.error.code !== "cancelled" && !item.silent && quietMethods.indexOf(item.method) < 0)
+        if (item && !msg.ok && msg.error && msg.error.code !== "cancelled" && !item.silent)
             lastError = msg.error.message || "Operation failed";
         if (!item || !item.callback)
             return;

@@ -14,16 +14,16 @@ ColumnLayout {
     spacing: 0
     // Network · Wi-Fi: the switch, the current network as an "on" card, then the others by strength.
     C.EmptyState {
-        visible: ShellState.detail === "wifi" && !ShellState.wifiAvailable
+        visible: ShellState.detail === "wifi" && !Network.wifiAvailable
         Layout.fillWidth: true
         Layout.topMargin: Theme.gapL
         glyph: "wifi-off"
         title: "Wi-Fi isn't managed here"
-        description: (ShellState.wifi.reason || "") + " Shale controls Wi-Fi through NetworkManager."
+        description: (Network.wifi.reason || "") + " Shale controls Wi-Fi through NetworkManager."
     }
     C.Card {
         id: wifiModule
-        readonly property var networks: ShellState.wifi.powered ? ShellState.wifi.networks || [] : []
+        readonly property var networks: Network.wifi.powered ? Network.wifi.networks || [] : []
         readonly property var current: networks.find(n => n.connected) || null
         // Where the network in use gets its DNS: "" when its profile couldn't be read.
         readonly property string dnsText: {
@@ -32,7 +32,7 @@ ColumnLayout {
                 return "";
             return ({auto: "Automatic", cloudflare: "Cloudflare", google: "Google"})[dns.mode] || dns.servers.join(", ");
         }
-        visible: ShellState.detail === "wifi" && ShellState.wifiAvailable
+        visible: ShellState.detail === "wifi" && Network.wifiAvailable
         Layout.fillWidth: true
         implicitHeight: wifiColumn.implicitHeight + 24
         ColumnLayout {
@@ -43,23 +43,23 @@ ColumnLayout {
             ControlModuleHeader {
                 title: "Wi-Fi"
                 large: true
-                note: !ShellState.wifi.powered ? "off" : control.pendingMethod === "wifi.power" ? "updating…"
+                note: !Network.wifi.powered ? "off" : control.pendingMethod === "wifi.power" ? "updating…"
                       : wifiModule.networks.length ? wifiModule.networks.length + (wifiModule.networks.length === 1 ? " network nearby" : " networks nearby")
                       : control.busy ? "looking for networks…" : "no networks found"
                 Layout.leftMargin: 2
                 Layout.bottomMargin: 4
                 ControlSmallKey {
-                    visible: ShellState.wifi.powered
+                    visible: Network.wifi.powered
                     text: control.pendingMethod === "wifi.scan" || control.scanTimer.running ? "Scanning…" : "Scan"
                     hint: "Look for networks again"
                     enabled: !control.acting && !control.scanTimer.running
                     onClicked: control.perform("wifi.scan", {}, () => control.scanTimer.restart())
                 }
                 C.Switch {
-                    hint: ShellState.wifi.powered ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
-                    selected: ShellState.wifi.powered
+                    hint: Network.wifi.powered ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
+                    selected: Network.wifi.powered
                     enabled: !control.acting
-                    onClicked: control.perform("wifi.power", {powered: !ShellState.wifi.powered}, () => control.refresh())
+                    onClicked: control.perform("wifi.power", {powered: !Network.wifi.powered}, () => control.refresh())
                 }
             }
             // The network in use: a raised key with a filled accent tile, its signal, Disconnect and Forget.
@@ -366,7 +366,7 @@ ColumnLayout {
             }
             // A network that doesn't announce its name: typed in, with its password or none.
             ControlSmallKey {
-                visible: ShellState.wifi.powered && !control.hiddenOpen
+                visible: Network.wifi.powered && !control.hiddenOpen
                 text: "Join a hidden network"
                 glyph: "plus"
                 Layout.topMargin: 2
@@ -439,12 +439,12 @@ ColumnLayout {
             }
             // NetworkManager's VPN and WireGuard profiles; new ones are made in nm-connection-editor or nmcli.
             Flow {
-                visible: (ShellState.vpn.connections || []).length > 0
+                visible: (Network.vpn.connections || []).length > 0
                 Layout.fillWidth: true
                 Layout.topMargin: 4
                 spacing: 6
                 Repeater {
-                    model: ShellState.vpn.connections || []
+                    model: Network.vpn.connections || []
                     C.Chip {
                         required property var modelData
                         readonly property bool pending: control.busy && control.pendingVpn === modelData.path
@@ -461,7 +461,7 @@ ColumnLayout {
                         Accessible.checked: selected
                         onClicked: {
                             control.pendingVpn = modelData.path;
-                            control.perform(modelData.state === "off" ? "vpn.connect" : "vpn.disconnect", {path: modelData.path}, () => ShellState.refreshVpn());
+                            control.perform(modelData.state === "off" ? "vpn.connect" : "vpn.disconnect", {path: modelData.path}, () => Network.refreshVpn());
                         }
                     }
                 }

@@ -20,7 +20,7 @@ FocusScope {
     readonly property string headerNote: {
         if (ShellState.detail !== "")
             return "";
-        const mode = PowerNames.modeName(ShellState.profiles.active);
+        const mode = PowerNames.modeName(PowerModes.profiles.active);
         if (!Services.batteryAvailable)
             return mode || "Power modes";
         const seconds = Services.batterySeconds;
@@ -34,16 +34,16 @@ FocusScope {
     readonly property bool canGoBack: ShellState.detail !== ""
     // Settings → Control center orders the tiles and buttons and turns parts off.
     readonly property var arrangement: ControlItems.layout(ShellState.setting("controlLayout"))
-    readonly property var shownTiles: arrangement.tiles.filter(tile => tile.shown && (tile.id !== "wifi" || ShellState.wifiAvailable)
+    readonly property var shownTiles: arrangement.tiles.filter(tile => tile.shown && (tile.id !== "wifi" || Network.wifiAvailable)
                                                                         && (tile.id !== "lid" || Backend.capabilities.lid !== false)
                                                                         && (tile.id !== "airdrop" || AirDrop.available)).map(tile => tile.id)
     // What a tile shows. Wi-Fi and Bluetooth also open their page; the others are plain switches.
     function tile(id) {
         if (id === "wifi") {
-            const current = (ShellState.wifi.networks || []).find(n => n.connected);
-            return {text: "Wi-Fi", glyph: ShellState.wifi.powered ? "wifi" : "wifi-off", selected: ShellState.wifi.state === "connected",
-                    subtitle: root.pendingMethod === "wifi.power" ? "Updating…" : current ? current.name : ShellState.wifi.powered ? "Not connected" : "Off",
-                    hint: ShellState.wifi.powered ? "Turn Wi-Fi off" : "Turn Wi-Fi on", detail: "wifi", detailHint: "Wi-Fi networks", enabled: !root.acting};
+            const current = (Network.wifi.networks || []).find(n => n.connected);
+            return {text: "Wi-Fi", glyph: Network.wifi.powered ? "wifi" : "wifi-off", selected: Network.wifi.state === "connected",
+                    subtitle: root.pendingMethod === "wifi.power" ? "Updating…" : current ? current.name : Network.wifi.powered ? "Not connected" : "Off",
+                    hint: Network.wifi.powered ? "Turn Wi-Fi off" : "Turn Wi-Fi on", detail: "wifi", detailHint: "Wi-Fi networks", enabled: !root.acting};
         }
         if (id === "bluetooth") {
             const connected = Services.bluetoothDevices.filter(d => d.connected);
@@ -75,7 +75,7 @@ FocusScope {
     }
     function activateTile(id) {
         if (id === "wifi")
-            root.perform("wifi.power", {powered: !ShellState.wifi.powered}, () => ShellState.refreshWifi());
+            root.perform("wifi.power", {powered: !Network.wifi.powered}, () => Network.refresh());
         else if (id === "bluetooth")
             Services.bluetoothPower(!Services.bluetoothEnabled);
         else if (id === "airdrop")
@@ -360,13 +360,13 @@ FocusScope {
         if (ShellState.detail === "wifi") {
             perform("wifi.list", {}, r => {
                 // Rows are rebuilt only when something changed, so hover and focus survive the refresh.
-                if (JSON.stringify(r) !== JSON.stringify(ShellState.wifi))
-                    ShellState.wifi = r;
+                if (JSON.stringify(r) !== JSON.stringify(Network.wifi))
+                    Network.wifi = r;
             });
-            ShellState.refreshVpn();
+            Network.refreshVpn();
         }
         if (ShellState.detail === "power")
-            perform("power.profiles", {}, r => ShellState.profiles = r);
+            perform("power.profiles", {}, r => PowerModes.profiles = r);
         if (ShellState.detail === "update")
             Updates.refresh(manual === true);
     }
@@ -375,7 +375,7 @@ FocusScope {
         ShellState.run("display.lid.get", {}, r => ShellState.lidAwake = r.enabled);
         ShellState.run("display.grayscale.get", {}, r => ShellState.grayscale = r.enabled);
         if (ShellState.detail !== "wifi")
-            ShellState.refreshWifi();
+            Network.refresh();
         ShellState.run("brightness.get", {}, r => ShellState.brightness = r.available ? r.value : -1);
     }
     Component.onDestruction: {

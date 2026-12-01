@@ -32,51 +32,51 @@ ColumnLayout {
         Layout.topMargin: Theme.gapXs
     }
     C.Label {
-        visible: !(ShellState.profiles.profiles || []).length
+        visible: !(PowerModes.profiles.profiles || []).length
         text: control.busy ? "Loading power modes…" : "Power modes are unavailable on this device."
         color: Theme.textMuted
         wrapMode: Text.WordWrap
         Layout.fillWidth: true
     }
     Repeater {
-        model: ShellState.profiles.profiles || []
+        model: PowerModes.profiles.profiles || []
         C.ListRow {
             required property string modelData
             Layout.fillWidth: true
             text: PowerNames.modeName(modelData)
             subtitle: PowerNames.modeNote(modelData)
             glyph: PowerNames.modeGlyph(modelData)
-            selected: ShellState.profiles.active === modelData && !(modelData === "performance" && maxRow.selected)
+            selected: PowerModes.profiles.active === modelData && !(modelData === "performance" && maxRow.selected)
             enabled: !control.acting
             Accessible.role: Accessible.RadioButton
             Accessible.checkable: true
             Accessible.checked: selected
             onClicked: control.perform("power.set", {
                 profile: modelData
-            }, r => ShellState.profiles = r)
+            }, r => PowerModes.profiles = r)
         }
     }
     // Lenovo firmware limits at their maximum, through shale-power-max.service (scripts/install-power-max.py).
     C.ListRow {
         id: maxRow
-        visible: ShellState.profiles.maxAvailable === true
+        visible: PowerModes.profiles.maxAvailable === true
         Layout.fillWidth: true
         text: "Max performance"
         subtitle: Services.onBattery ? "Plug in the charger to use it" : "Highest CPU and GPU power the firmware allows · louder fans"
         glyph: "bolt"
-        selected: ShellState.profiles.max === true && ShellState.profiles.active === "performance"
+        selected: PowerModes.profiles.max === true && PowerModes.profiles.active === "performance"
         enabled: !control.acting && !Services.onBattery
         Accessible.role: Accessible.RadioButton
         Accessible.checkable: true
         Accessible.checked: selected
-        onClicked: control.perform("power.max", {}, r => ShellState.profiles = r)
+        onClicked: control.perform("power.max", {}, r => PowerModes.profiles = r)
     }
     C.Label {
         id: tunedHint
         // The installer lives in the Shale repository; a shell run from there knows its path.
         readonly property string script: Paths.localPath(Qt.resolvedUrl("../scripts/install-power.py"))
         property bool scriptFound: false
-        visible: (ShellState.profiles.profiles || []).length > 0 && ShellState.profiles.tuned === false
+        visible: (PowerModes.profiles.profiles || []).length > 0 && PowerModes.profiles.tuned === false
         function probe() {
             if (visible && !scriptFound && !scriptProbe.running)
                 scriptProbe.running = true;

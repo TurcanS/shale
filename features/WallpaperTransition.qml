@@ -23,27 +23,27 @@ PanelWindow {
         return path ? "file://" + encodeURIComponent(path).replace(/%2F/g, "/") : "";
     }
     Connections {
-        target: ShellState
-        function onWallpaperChangeChanged() {
-            if (ShellState.wallpaperChange.monitor !== root.outputName) return;
+        target: Wallpapers
+        function onChangeChanged() {
+            if (Wallpapers.change.monitor !== root.outputName) return;
             fade.stop();
             crossfade.stop();
             handoff.stop();
             root.reveal = 1;
             root.swap = 0;
             root.newImage = "";
-            root.oldImage = ShellState.wallpaperChange.oldPath;
+            root.oldImage = Wallpapers.change.oldPath;
             ready.restart();
         }
-        function onWallpaperFinished(success) {
-            if (ShellState.wallpaperChange.monitor !== root.outputName) return;
+        function onFinished(success) {
+            if (Wallpapers.change.monitor !== root.outputName) return;
             // The daemon accepts a path before it has drawn it, and a large image can take a moment to decode:
             // fading out now would show its empty surface. The new image fades in here first instead.
             if (!success || !root.visible) {
                 fade.restart();
                 return;
             }
-            root.newImage = ShellState.wallpaperChange.path;
+            root.newImage = Wallpapers.change.path;
             handoff.restart();
         }
     }
@@ -80,7 +80,7 @@ PanelWindow {
     Timer {
         id: ready
         interval: 16
-        onTriggered: if (backdrop.status !== Image.Loading) ShellState.commitWallpaper()
+        onTriggered: if (backdrop.status !== Image.Loading) Wallpapers.commit()
     }
     SequentialAnimation {
         id: crossfade

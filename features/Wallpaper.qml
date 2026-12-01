@@ -21,7 +21,7 @@ FocusScope {
     readonly property int panelWidth: 1440
     readonly property int panelHeight: 600
     property var entries: []
-    readonly property var activeWallpapers: ShellState.activeWallpapers
+    readonly property var activeWallpapers: Wallpapers.active
     property bool localLoading: false
     property bool onlineLoading: false
     property string sourceMode: "local"
@@ -35,7 +35,7 @@ FocusScope {
     readonly property bool online: sourceMode !== "local"
     readonly property string sourceName: sourceMode === "wallpaperscom" ? "Wallpapers.com" : "Wallhaven"
     readonly property bool loading: online ? onlineLoading : localLoading
-    readonly property bool applying: ShellState.wallpaperBusy || ShellState.wallpaperDownloading
+    readonly property bool applying: Wallpapers.busy || Wallpapers.downloading
     property string error: ""
     // The swatch under the pointer, as "Accent · #ff8a3d", shown in place of the file line.
     property string swatchNote: ""
@@ -52,7 +52,7 @@ FocusScope {
     IpcHandler {
         target: "wallpaper-picker"
         function status(): string {
-            return JSON.stringify({count: root.filtered.length, selected: root.selected, path: root.current ? root.current.path : "", activePath: root.activePath, monitor: root.monitor, busy: root.applying, transitionMs: Theme.enter, loading: root.loading, error: ShellState.wallpaperError || root.error});
+            return JSON.stringify({count: root.filtered.length, selected: root.selected, path: root.current ? root.current.path : "", activePath: root.activePath, monitor: root.monitor, busy: root.applying, transitionMs: Theme.enter, loading: root.loading, error: Wallpapers.error || root.error});
         }
         function select(index: int): void {
             if (!root.applying) root.selected = Math.max(0, Math.min(root.filtered.length - 1, index));
@@ -103,7 +103,7 @@ FocusScope {
         switchingSource = false;
         selected = state ? state.selected : 0;
         error = state ? state.error : "";
-        ShellState.wallpaperError = "";
+        Wallpapers.error = "";
         if (online && !onlineEntries.length) searchOnline(false);
     }
     function searchOnline(append) {
@@ -128,7 +128,7 @@ FocusScope {
             onlinePage = result.page;
             hasMore = result.hasMore;
             selected = append ? position : 0;
-        }, {owner: root});
+        }, {silent: true, owner: root});
     }
     function refresh() {
         if (!Backend.ready) return;
@@ -143,7 +143,7 @@ FocusScope {
             entries = r.entries;
             directory = r.directory;
             listedCount = r.limited === true ? r.entries.length : 0;
-            ShellState.activeWallpapers = r.active || {};
+            Wallpapers.active = r.active || {};
             if (!online) error = r.warning || "";
             if (!online) {
                 const preferred = filtered.findIndex(item => item.path === (previous || activePath));
@@ -189,7 +189,7 @@ FocusScope {
     }
     function apply() {
         if (current && !isCurrent && !applying)
-            ShellState.applyWallpaper(current, activePath);
+            Wallpapers.apply(current, activePath);
     }
     Component.onCompleted: refresh()
     Connections {
@@ -202,8 +202,8 @@ FocusScope {
         }
     }
     Connections {
-        target: ShellState
-        function onWallpaperSaved(entry) {
+        target: Wallpapers
+        function onSaved(entry) {
             const markSaved = item => (item.provider || "wallhaven") === (entry.provider || "wallhaven") && item.id === entry.id ? Object.assign({}, item, {path: entry.path}) : item;
             root.onlineEntries = root.onlineEntries.map(markSaved);
             const states = Object.assign({}, root.sourceStates);
@@ -239,7 +239,7 @@ FocusScope {
     onSelectedChanged: {
         place(!dealing);
         if (!applying)
-            ShellState.wallpaperError = "";
+            Wallpapers.error = "";
         // Online results load the next page as the crate nears its end.
         if (online && hasMore && !onlineLoading && selected >= filtered.length - 4)
             searchOnline(true);
@@ -540,7 +540,7 @@ FocusScope {
                         color: Qt.rgba(0, 0, 0, 0.45)
                         C.Label {
                             anchors.centerIn: parent
-                            text: ShellState.wallpaperDownloading ? "Saving…" : "Applying…"
+                            text: Wallpapers.downloading ? "Saving…" : "Applying…"
                             font.pixelSize: Theme.lead
                             font.weight: Font.DemiBold
                         }
@@ -630,7 +630,7 @@ FocusScope {
                     Layout.fillWidth: true
                 }
                 C.Label {
-                    readonly property string problem: ShellState.wallpaperError || root.error
+                    readonly property string problem: Wallpapers.error || root.error
                     text: {
                         if (problem)
                             return problem;
@@ -644,7 +644,7 @@ FocusScope {
                         const note = !root.online && root.listedCount > 0 ? "the first " + root.listedCount + " shown" : "";
                         return parts.concat([where, note]).filter(part => !!part).join(" · ");
                     }
-                    color: ShellState.wallpaperError ? Theme.dangerText : root.error ? Theme.warning : Theme.textDim
+                    color: Wallpapers.error ? Theme.dangerText : root.error ? Theme.warning : Theme.textDim
                     font.pixelSize: Theme.small
                     font.features: ({"tnum": 1})
                     Layout.fillWidth: true
@@ -731,7 +731,7 @@ FocusScope {
             }
             C.Button {
                 visible: !inUse.visible
-                text: ShellState.wallpaperDownloading ? "Saving…" : ShellState.wallpaperBusy ? "Applying…" : root.isCurrent ? "In use" : root.current && root.current.remote && !root.current.path ? "Save and use" : "Use"
+                text: Wallpapers.downloading ? "Saving…" : Wallpapers.busy ? "Applying…" : root.isCurrent ? "In use" : root.current && root.current.remote && !root.current.path ? "Save and use" : "Use"
                 accent: !!root.current && !root.isCurrent
                 implicitHeight: 40
                 labelSize: Theme.label

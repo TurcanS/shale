@@ -14,7 +14,7 @@ ColumnLayout {
     property bool changing: false
     readonly property bool chargeShown: charge.battery === true && ((charge.modes || []).length > 0 || typeof charge.limit === "number")
     Component.onCompleted: {
-        ShellState.refreshProfiles();
+        PowerModes.refresh();
         loadCharge();
     }
     function loadCharge() {
@@ -38,17 +38,17 @@ ColumnLayout {
     }
     C.Group {
         C.ChoiceRow {
-            readonly property var modes: ShellState.profiles.profiles || []
+            readonly property var modes: PowerModes.profiles.profiles || []
             label: "Power mode"
             description: modes.length ? "Until you change it; battery rules may switch it" : "Unavailable on this computer"
             enabled: modes.length > 0
             model: modes.map(mode => ({key: mode, text: PowerNames.modeName(mode, true)}))
-            current: ShellState.profiles.active || ""
+            current: PowerModes.profiles.active || ""
             onActivated: key => Backend.request("power.set", {profile: key}, (r, e) => {
                 if (e)
                     ShellState.message(e.message, "error");
                 else
-                    ShellState.profiles = r;
+                    PowerModes.profiles = r;
             })
         }
         C.Toggle {

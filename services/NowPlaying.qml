@@ -55,7 +55,7 @@ Singleton {
             Backend.request("media.art", {url: url}, (result, error) => {
                 if (request === root.artRequest)
                     root.artFile = error ? "" : "file://" + result.path.split("/").map(encodeURIComponent).join("/");
-            });
+            }, {silent: true});
         } else {
             artFile = "";
         }

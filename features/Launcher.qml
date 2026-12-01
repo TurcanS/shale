@@ -287,7 +287,7 @@ FocusScope {
             filesBusy = false;
             filesError = e ? e.message : "";
             fileResults = e ? [] : Search.flatten([["Files in your home folder", r.results.map(f => ({kind: "file", key: f.path, name: f.name, subtitle: f.folder, path: f.path, directory: f.directory, glyph: fileIcon(f), fallback: f.directory ? "folder" : "text"}))]]);
-        }, {owner: root});
+        }, {silent: true, owner: root});
     }
     function fileIcon(file) {
         if (file.directory) return "folder";
@@ -1055,9 +1055,9 @@ FocusScope {
                 root.calculationError = error ? error.message : "";
             };
             if (conversion)
-                Backend.request("units.convert", {query: query}, done, {owner: root});
+                Backend.request("units.convert", {query: query}, done, {silent: true, owner: root});
             else
-                Backend.request("calculator", {expression: root.expression(query)}, done, {owner: root});
+                Backend.request("calculator", {expression: root.expression(query)}, done, {silent: true, owner: root});
         }
     }
 }

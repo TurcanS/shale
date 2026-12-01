@@ -85,7 +85,7 @@ QtObject {
     // The shell's lock screen takes over once the desktop has folded away (LockTransition), a moment after
     // `locked`; until then lockStatus reports it locked but not yet secure, as it would while the compositor confirms.
     property bool lockEngaged: false
-    readonly property int lockLead: setting("reducedMotion") ? 0 : powerSaver || setting("batterySaving") ? 420 : 680
+    readonly property int lockLead: setting("reducedMotion") ? 0 : PowerModes.powerSaver || setting("batterySaving") ? 420 : 680
     property Timer lockEngage: Timer {
         interval: root.lockLead
         onTriggered: root.lockEngaged = root.locked && root.lockOwner === "shell"
@@ -124,105 +124,9 @@ QtObject {
     property var recording: ({
             active: false
         })
-    property var wifi: ({
-            networks: [],
-            powered: false,
-            state: "Unavailable"
-        })
-    // False without NetworkManager or a Wi-Fi device; Wi-Fi controls are hidden then.
-    readonly property bool wifiAvailable: wifi.available !== false
-    property var profiles: ({
-            profiles: [],
-            active: ""
-        })
-    // Power saver also trims the shell and compositor; see applyPowerMode().
-    readonly property bool powerSaver: profiles.active === "power-saver"
-    readonly property string powerModeKey: profiles.active && Object.keys(settings).length ? profiles.active + "/" + setting("saverRefresh") : ""
-    onPowerModeKeyChanged: powerModeApply.restart()
-    property Timer powerModeApply: Timer {
-        interval: 250
-        onTriggered: root.applyPowerMode()
-    }
-    function applyPowerMode() {
-        if (!root.powerModeKey)
-            return;
-        Backend.request("power.compositor", {
-            saver: root.powerSaver,
-            refresh: root.setting("saverRefresh")
-        }, (r, e) => {
-            if (e)
-                root.message(e.message, "error");
-        });
-    }
     property real brightness: -1
     readonly property var panels: ["launcher", "clipboard", "control", "notifications", "calendar", "overview", "capture", "settings", "power", "wallpaper", "activity", "system", "airdrop"]
     signal activitySnapshotRequested()
-    property var wallpaperChange: ({})
-    property bool wallpaperBusy: false
-    property bool wallpaperDownloading: false
-    signal wallpaperSaved(var entry)
-    property string wallpaperError: ""
-    signal wallpaperFinished(bool success)
-    // Monitor name -> wallpaper path currently shown by hyprpaper.
-    property var activeWallpapers: ({})
-    function refreshActiveWallpapers() {
-        Backend.request("wallpaper.active", {}, (r, e) => {
-            if (!e)
-                activeWallpapers = r.active || {};
-        });
-    }
-    function applyWallpaper(entry, oldPath, output) {
-        if (wallpaperBusy || wallpaperDownloading || !entry) return;
-        if (entry.remote) {
-            wallpaperDownloading = true;
-            wallpaperError = "";
-            const monitor = output || screenName || targetScreen();
-            const provider = entry.provider === "wallpaperscom" ? "wallpaperscom" : "wallhaven";
-            Backend.request(provider + ".download", {id: entry.id, url: entry.downloadUrl || "", name: entry.name}, (saved, error) => {
-                wallpaperDownloading = false;
-                if (error) { wallpaperError = error.message; return; }
-                wallpaperSaved(saved);
-                applyWallpaper(Object.assign({}, saved, {remote: false}), oldPath, monitor);
-            });
-            return;
-        }
-        wallpaperBusy = true;
-        wallpaperError = "";
-        wallpaperChange = {path: entry.path, monitor: output || screenName || targetScreen(), oldPath: oldPath || ""};
-        wallpaperFallback.restart();
-    }
-    function commitWallpaper() {
-        if (!wallpaperBusy || !wallpaperFallback.running) return;
-        wallpaperFallback.stop();
-        Backend.request("wallpaper.apply", {path: wallpaperChange.path, monitor: wallpaperChange.monitor}, (r, e) => {
-            wallpaperBusy = false;
-            wallpaperError = e ? e.message : "";
-            if (!e) {
-                const active = Object.assign({}, activeWallpapers);
-                active[r.monitor || wallpaperChange.monitor] = r.path || wallpaperChange.path;
-                activeWallpapers = active;
-            }
-            wallpaperFinished(!e);
-            if (!e) message("Wallpaper applied", "success");
-        });
-    }
-    property Timer wallpaperFallback: Timer {
-        interval: 650
-        onTriggered: {
-            // A missing/unreadable old image must not prevent applying a new one.
-            start();
-            root.commitWallpaper();
-        }
-    }
-    property Timer wallpaperRestore: Timer {
-        property int attempts: 0
-        interval: 1500
-        // Outputs that failed are retried; the others already show their wallpaper and are skipped.
-        onTriggered: Backend.request("wallpaper.restore", {}, (r, e) => {
-            if ((e || Object.keys(r.failed || {}).length) && ++attempts < 3) restart();
-            else root.refreshActiveWallpapers();
-        })
-    }
     // A setting's value. Until the helper's answer arrives, the default: the helper's own (a folder in your localized
     // Pictures) once it has sent them, else the table it validates against. `fallback` is only for a key the table
     // doesn't have.
@@ -431,28 +335,6 @@ QtObject {
         osdVisible = true;
         osdSerial++;
         osdTimer.restart();
-    }
-    function refreshWifi() {
-        Backend.request("wifi.list", {}, (r, e) => {
-            if (!e)
-                wifi = r;
-        });
-        refreshVpn();
-    }
-    // NetworkManager's VPN and WireGuard profiles: [{path, name, kind, state: off | connecting | on | disconnecting}].
-    property var vpn: ({available: false, connections: []})
-    readonly property var activeVpn: (vpn.connections || []).find(connection => connection.state === "on") || null
-    function refreshVpn() {
-        Backend.request("vpn.list", {}, (r, e) => {
-            if (!e)
-                vpn = r;
-        });
-    }
-    function refreshProfiles() {
-        Backend.request("power.profiles", {}, (r, e) => {
-            if (!e)
-                profiles = r;
-        });
     }
     // {layouts: [{code, variant}], index, name} of the main keyboard; the bar shows it only with two or more layouts.
     property var keyboard: ({layouts: [], index: 0, name: ""})
@@ -708,18 +590,9 @@ QtObject {
             // The lid inhibitor belongs to the helper process, so a restarted helper starts without one.
             Backend.request("display.lid.get", {}, (r, e) => root.lidAwake = !e && r.enabled);
             root.refreshRecording();
-            root.refreshWifi();
-            root.refreshProfiles();
             root.refreshKeyboard();
-            root.refreshActiveWallpapers();
-            wallpaperRestore.attempts = 0;
-            wallpaperRestore.restart();
         }
         function onEventReceived(name, data) {
-            if (name === "power.profile")
-                root.profiles = Object.assign({}, root.profiles, {
-                    active: data.active
-                });
             // Caps Lock outside the lock screen (which has its own note under the password).
             if (name === "capslock")
                 root.osd(data.on ? "On · Caps Lock" : "Off · Caps Lock", -1, "keyboard");
@@ -733,29 +606,18 @@ QtObject {
     Component.onCompleted: if (Backend.ready) {
         root.loadSettings();
         root.refreshRecording();
-        root.refreshWifi();
-        root.refreshProfiles();
         root.refreshKeyboard();
-        root.refreshActiveWallpapers();
     }
-    // A Hyprland config reload restores blur, shadows and refresh rate; reapply power saver over it.
+    // The state the shell keeps per domain lives in its own singleton; each is made here, at start, so it restores and
+    // watches from the beginning rather than when a panel first looks at it.
+    readonly property var domains: [PowerModes, Network, Wallpapers]
     property Connections hyprlandReload: Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name === "configreloaded" && root.powerSaver)
-                root.powerModeApply.restart();
             // A reload may change the layouts.
             if (event.name === "activelayout" || event.name === "configreloaded")
                 root.keyboardRefresh.restart();
         }
-    }
-    // Keeps the bar's Wi-Fi state honest without the full-rate polling of the Wi-Fi page.
-    property Timer wifiStatusPoll: Timer {
-        // Slower while Wi-Fi is unavailable, so a NetworkManager that starts later is still noticed.
-        interval: root.wifiAvailable ? 60000 : 300000
-        running: Backend.ready && !root.locked && !(root.panel === "control" && root.detail === "wifi")
-        repeat: true
-        onTriggered: root.refreshWifi()
     }
     // Elapsed recording time for the bar; ticks only while recording.
     property int recordingSeconds: 0
@@ -777,11 +639,6 @@ QtObject {
         function onScreensChanged() {
             if (root.panel && !Quickshell.screens.some(s => s.name === root.screenName))
                 root.close();
-            // A connected output starts without its saved wallpaper; the timer lets the outputs settle.
-            if (Backend.ready) {
-                root.wallpaperRestore.attempts = 0;
-                root.wallpaperRestore.restart();
-            }
         }
     }
     property IpcHandler ipc: IpcHandler {

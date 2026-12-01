@@ -10,7 +10,7 @@ Scope {
     readonly property bool enabled: ShellState.setting("accentFromWallpaper")
     readonly property string monitor: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
     readonly property string path: {
-        const active = ShellState.activeWallpapers;
+        const active = Wallpapers.active;
         return active[monitor] || active[Object.keys(active)[0]] || "";
     }
     readonly property string accent: Palette.accentFrom(quantizer.colors)

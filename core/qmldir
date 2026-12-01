@@ -2,3 +2,6 @@ singleton Theme 1.0 Theme.qml
 singleton ShellState 1.0 ShellState.qml
 singleton Backend 1.0 Backend.qml
 singleton Motion 1.0 Motion.qml
+singleton PowerModes 1.0 PowerModes.qml
+singleton Network 1.0 Network.qml
+singleton Wallpapers 1.0 Wallpapers.qml

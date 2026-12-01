@@ -13,7 +13,7 @@ Item {
     property real darken: 0.06
     // A full-resolution copy under the blur, so the lock screen can start and end on the desktop's own wallpaper.
     property bool sharp: false
-    readonly property string wallpaper: ShellState.activeWallpapers[screenName] || ShellState.activeWallpapers[Object.keys(ShellState.activeWallpapers)[0]] || ""
+    readonly property string wallpaper: Wallpapers.active[screenName] || Wallpapers.active[Object.keys(Wallpapers.active)[0]] || ""
     readonly property string source: wallpaper ? "file://" + wallpaper.split("/").map(encodeURIComponent).join("/") : ""
     // Ready once the sharp copy can be shown, or straight away when there is nothing to wait for.
     readonly property bool ready: !sharp || source === "" || full.status === Image.Ready || full.status === Image.Error
