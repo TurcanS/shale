@@ -178,6 +178,14 @@ Balanced and Power saver. It works with either daemon and also sets the low-powe
 python3 scripts/install-wifi-power.py --apply     # --remove --apply takes it out again
 ```
 
+On a laptop whose battery offers them, Settings → Power can also set how it charges: a charging mode (Standard,
+Long life, Fast, on Lenovo IdeaPad, LOQ and Dell among others) and a level to stop at (ThinkPad, ASUS, Framework and
+others). Desktops don't show it. Changing them needs a small root helper, installed once:
+
+```sh
+python3 scripts/install-battery.py --apply        # --remove --apply takes it out again
+```
+
 </details>
 
 <details>

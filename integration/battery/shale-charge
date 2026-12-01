@@ -1,0 +1,61 @@
+#!/bin/sh
+# Set how the laptop battery charges: one of the charge types the kernel lists (Standard, Long_Life, Fast, Adaptive,
+# Trickle), or the level charging stops at (60, 70, 80, 90 or 100). Installed root-owned by scripts/install-battery.py
+# and run only through shale-charge@<choice>.service; the choice is checked here, not trusted.
+set -u
+choice=${1:-}
+batteries=
+for supply in /sys/class/power_supply/*; do
+    [ "$(cat "$supply/type" 2>/dev/null)" = Battery ] || continue
+    # A mouse's or a headset's battery.
+    [ "$(cat "$supply/scope" 2>/dev/null)" = Device ] && continue
+    batteries="$batteries $supply"
+done
+[ -n "$batteries" ] || { echo "No laptop battery." >&2; exit 3; }
+
+lists() {  # lists FILE WORD: the charge types in FILE include WORD
+    tr -d '[]' < "$1" | tr ' ' '\n' | grep -qx "$2"
+}
+
+changed=0
+case $choice in
+    Standard|Long_Life|Fast|Adaptive|Trickle)
+        for battery in $batteries; do
+            types=$battery/charge_types
+            [ -e "$types" ] && lists "$types" "$choice" || continue
+            echo "$choice" > "$types" && changed=1
+        done
+        # Kernels before charge_types: Lenovo's conservation mode is Long_Life, off is Standard.
+        if [ "$changed" = 0 ]; then
+            case $choice in Standard) value=0 ;; Long_Life) value=1 ;; *) value= ;; esac
+            for conserve in /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode; do
+                [ -n "$value" ] && [ -e "$conserve" ] || continue
+                echo "$value" > "$conserve" && changed=1
+            done
+        fi ;;
+    60|70|80|90|100)
+        for battery in $batteries; do
+            end=$battery/charge_control_end_threshold
+            start=$battery/charge_control_start_threshold
+            [ -e "$end" ] || continue
+            if [ ! -e "$start" ]; then
+                echo "$choice" > "$end" && changed=1
+            # Charging starts again 5 points lower. The start has to stay below the end: raise the end first, or
+            # lower the start first.
+            elif [ "$choice" -gt "$(cat "$end")" ]; then
+                echo "$choice" > "$end" && echo $((choice - 5)) > "$start" && changed=1
+            else
+                echo $((choice - 5)) > "$start" && echo "$choice" > "$end" && changed=1
+            fi
+            # Dell uses the levels only in its Custom charge type.
+            types=$battery/charge_types
+            if [ -e "$types" ] && lists "$types" Custom; then
+                echo Custom > "$types"
+            fi
+        done ;;
+    *)
+        echo "Unknown choice: $choice" >&2
+        exit 2 ;;
+esac
+[ "$changed" = 1 ] || { echo "This battery can't do $choice." >&2; exit 3; }
+exit 0

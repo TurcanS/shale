@@ -1,0 +1,6 @@
+[Unit]
+Description=Shale: set how the battery charges (%i)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/shale-charge %i
