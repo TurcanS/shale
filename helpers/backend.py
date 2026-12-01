@@ -949,14 +949,24 @@ def charge_controls():
         except (OSError, ValueError):
             pass
     return {"battery": True, "modes": modes if len(modes) > 1 else [], "mode": mode, "limit": limit,
-            "ready": CHARGE_UNIT.exists()}
+            "ready": CHARGE_UNIT.exists(), "installer": charge_installer()}
+
+
+def charge_installer():
+    """scripts/install-battery.py in this checkout, or in the one an installed shell came from (its SOURCE file)."""
+    folders = [SHELL_FOLDER]
+    try:
+        folders.append(Path((SHELL_FOLDER / "SOURCE").read_text().strip()))
+    except OSError:
+        pass
+    return next((str(script) for folder in folders if (script := folder / "scripts/install-battery.py").is_file()), "")
 
 
 async def set_charge(choice, ask=True):
     """Runs shale-charge@<choice>.service: a charge type from CHARGE_MODES or a level from CHARGE_LIMITS.
     Without ask, a missing polkit rule fails instead of bringing up a password prompt."""
     if not CHARGE_UNIT.exists():
-        raise BackendError("unavailable", "Install battery charging controls first: sudo python3 scripts/install-battery.py --apply")
+        raise BackendError("unavailable", f"Install battery charging controls first: sudo python3 {charge_installer() or 'scripts/install-battery.py'} --apply")
     try:
         # Without the polkit rule, the polkit agent asks for a password: give it time.
         await run("systemctl", *(() if ask else ("--no-ask-password",)), "start", f"shale-charge@{choice}.service", timeout=120)

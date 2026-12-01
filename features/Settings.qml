@@ -49,7 +49,7 @@ FocusScope {
         {name: "General", group: "System", icon: "settings", description: "Time, units, search, the terminal and updates."},
         {name: "Notifications", group: "System", icon: "bell", description: "History, quiet hours and focus sessions."},
         {name: "Sound", group: "System", icon: "volume", aliases: ["audio"], description: "Volume limits and the player."},
-        {name: "Power", group: "System", icon: "power", aliases: ["battery", "lid"], description: "Power modes, the lid and refresh rate."},
+        {name: "Power", group: "System", icon: "power", aliases: ["battery", "lid", "charging"], description: "Power modes, the lid, refresh rate and charging."},
         {name: "Capture", group: "Apps", icon: "camera", description: "Screenshots and recordings, and where they go."},
         {name: "AirDrop", group: "Apps", icon: "airdrop", description: "Receiving from iPhones and Macs, and where files go."},
         {name: "Activity", group: "Apps", icon: "pulse", description: "Your private desktop history."},

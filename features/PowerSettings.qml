@@ -1,8 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Io
 import "../core"
-import "../core/paths.js" as Paths
 import "../components" as C
 
 // Settings → Power: the power mode, the lid, the refresh rate in power saver and how the battery charges. Control →
@@ -123,28 +121,16 @@ ColumnLayout {
             }
         }
     }
-    // The controls need a small root helper; the installer lives in the Shale repository.
+    // The controls need a small root helper; the installer lives in the Shale repository the shell came from.
     C.Label {
-        id: chargeHint
-        readonly property string script: Paths.localPath(Qt.resolvedUrl("../scripts/install-battery.py"))
-        property bool scriptFound: false
+        readonly property string script: root.charge.installer || ""
         visible: root.chargeShown && root.charge.ready === false
-        function probe() {
-            if (visible && !scriptFound && !scriptProbe.running)
-                scriptProbe.running = true;
-        }
-        onVisibleChanged: probe()
-        text: "To change these, run once: " + (scriptFound
+        text: "To change these, run once: " + (script !== ""
             ? "sudo python3 " + (/^[\w\/.+-]+$/.test(script) ? script : "'" + script.replace(/'/g, "'\\''") + "'") + " --apply"
             : "sudo python3 \"$PWD/scripts/install-battery.py\" --apply from the Shale repository")
         color: Theme.textMuted
         font.pixelSize: Theme.small
         wrapMode: Text.WordWrap
         Layout.fillWidth: true
-        Process {
-            id: scriptProbe
-            command: ["test", "-f", chargeHint.script]
-            onExited: code => chargeHint.scriptFound = code === 0
-        }
     }
 }
