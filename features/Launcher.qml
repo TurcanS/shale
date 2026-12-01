@@ -96,43 +96,17 @@ FocusScope {
         entry: e, text: Search.prepare({name: e.name, genericName: e.genericName, comment: e.comment, keywords: e.keywords,
                                         id: e.id, startupClass: e.startupClass, command: e.command})
     }))
-    // Grouped: each group's first row carries its title in `header`. A search orders the groups by their best match,
-    // so Enter still takes the best result; the empty query suggests a few apps, a window and an action, then lists
-    // every app.
+    // Grouped (core/search.js findGroups ranks them): each group's first row carries its title in `header`; a command
+    // ("timer 10m", "note …") comes first.
     readonly property var appResults: {
         if (mode !== "apps" || calculatorQuery) return [];
-        const pinned = ShellState.setting("pinnedApps");
-        const usage = ShellState.setting("appUsage");
         const folded = Search.fold(term).trim();
-        // An open window edges out launching its app again, even a frequently used one.
-        const boost = i => i.kind === "window" ? 400 : i.kind !== "app" ? 0 : (pinned.indexOf(i.key) >= 0 ? (term ? 100 : 100000) : 0) + Search.usageBoost(usage[i.key]);
-        const order = (a, b) => b.rank + boost(b) - a.rank - boost(a) || a.name.localeCompare(b.name);
         const wants = kind => filter === "all" || filter === kind;
-        const ranked = wants("app") ? root.apps.map(app => ({
-            kind: "app", name: app.entry.name, subtitle: app.entry.genericName || app.entry.comment || app.entry.id,
-            glyph: app.entry.icon, entry: app.entry, key: app.entry.id, rank: Search.scoreApp(app.text, folded)
-        })).filter(i => i.rank > 0).sort(order) : [];
-        const windows = wants("window") ? windowResults(folded) : [];
-        const actions = wants("action") ? actionResults(folded) : [];
-        let groups;
-        if (!folded && filter === "all")
-            groups = [["Suggested", ranked.slice(0, 3)], ["Open windows", windows.slice(0, 1)], ["Actions", actions.slice(0, 1)], ["All apps", ranked.slice(3)]];
-        else {
-            // Every app stays reachable from the empty query; a search only needs the best matches.
-            groups = [["Apps", term ? ranked.slice(0, 100) : ranked], ["Open windows", windows], ["Actions", actions]];
-            if (folded)
-                groups.sort((a, b) => (b[1].length ? b[1][0].rank + boost(b[1][0]) : -1) - (a[1].length ? a[1][0].rank + boost(a[1][0]) : -1));
-        }
+        const groups = Search.findGroups(root.apps, wants("window") ? windowResults(folded) : [], wants("action") ? actionResults(folded) : [],
+                                         {term: term, filter: filter, pinned: ShellState.setting("pinnedApps"), usage: ShellState.setting("appUsage")});
         if (commandResults.length)
             groups.unshift([({timer: "Timer", focus: "Focus", note: "Note"})[commandResults[0].kind], commandResults]);
-        return grouped(groups);
-    }
-    // [[title, rows], …] → one list with the title on each group's first row.
-    function grouped(groups) {
-        const rows = [];
-        for (const [title, items] of groups)
-            items.forEach((item, index) => rows.push(Object.assign(item, {header: index === 0 ? title : ""})));
-        return rows;
+        return Search.flatten(groups);
     }
     // "timer 10m tea", "focus 40", "layout evening" and "note buy filters" become one row each, above everything else.
     readonly property var commandResults: {
@@ -232,7 +206,7 @@ FocusScope {
         for (const command of history)
             if (command !== term && Search.fold(command).indexOf(folded) >= 0)
                 recent.push({kind: "run", key: "history:" + command, name: command, subtitle: "", fallback: "terminal", command: command});
-        return grouped([["Run a command", results], ["Recent commands", recent]]);
+        return Search.flatten([["Run a command", results], ["Recent commands", recent]]);
     }
     function runCommand(command, inTerminal) {
         if (inTerminal) {
@@ -312,7 +286,7 @@ FocusScope {
                 return;
             filesBusy = false;
             filesError = e ? e.message : "";
-            fileResults = e ? [] : grouped([["Files in your home folder", r.results.map(f => ({kind: "file", key: f.path, name: f.name, subtitle: f.folder, path: f.path, directory: f.directory, glyph: fileIcon(f), fallback: f.directory ? "folder" : "text"}))]]);
+            fileResults = e ? [] : Search.flatten([["Files in your home folder", r.results.map(f => ({kind: "file", key: f.path, name: f.name, subtitle: f.folder, path: f.path, directory: f.directory, glyph: fileIcon(f), fallback: f.directory ? "folder" : "text"}))]]);
         }, {owner: root});
     }
     function fileIcon(file) {
@@ -338,7 +312,7 @@ FocusScope {
         if (Search.isAddress(term))
             results.push({kind: "web", key: "url", name: "Open " + term, subtitle: "Website", fallback: "link", url: Search.addressUrl(term)});
         results.push({kind: "web", key: "search", name: term, subtitle: "Search " + engine.name, fallback: "search", url: engine.url + encodeURIComponent(term)});
-        return grouped([["Web", results]]);
+        return Search.flatten([["Web", results]]);
     }
     readonly property var results: mode === "emoji" ? emojiResults : mode === "files" ? fileResults : mode === "web" ? webResults : mode === "run" ? runResults : appResults
 

@@ -249,3 +249,39 @@ function scoreWindow(title, appId, term) {
     const named = descriptionScore(fold(title), term);
     return Math.max(app * 2, named * 1.6);
 }
+
+// Find's list in its apps mode, as [[title, rows], …] for flatten. `apps` are {entry, text} (text from prepare); windows
+// and actions are rows already scored against the term. opts: {term, filter ("all", "app", "window" or "action"),
+// pinned (app ids), usage ({id: launches})}.
+// An open window edges out launching its app again, even a frequently used one. With no search, pinned apps lead
+// the suggestions and every app stays listed; a search keeps the best 100 apps and orders the groups by their best
+// row, so Enter takes the best result.
+function findGroups(apps, windows, actions, opts) {
+    const term = opts.term || "", filter = opts.filter || "all", pinned = opts.pinned || [], usage = opts.usage || {};
+    const folded = fold(term).trim();
+    const boost = item => item.kind === "window" ? 400 : item.kind !== "app" ? 0
+        : (pinned.indexOf(item.key) >= 0 ? (term ? 100 : 100000) : 0) + usageBoost(usage[item.key]);
+    const order = (a, b) => b.rank + boost(b) - a.rank - boost(a) || a.name.localeCompare(b.name);
+    const wants = kind => filter === "all" || filter === kind;
+    const ranked = wants("app") ? apps.map(app => ({
+        kind: "app", name: app.entry.name, subtitle: app.entry.genericName || app.entry.comment || app.entry.id,
+        glyph: app.entry.icon, entry: app.entry, key: app.entry.id, rank: scoreApp(app.text, folded)
+    })).filter(item => item.rank > 0).sort(order) : [];
+    windows = wants("window") ? windows : [];
+    actions = wants("action") ? actions : [];
+    if (!folded && filter === "all")
+        return [["Suggested", ranked.slice(0, 3)], ["Open windows", windows.slice(0, 1)], ["Actions", actions.slice(0, 1)], ["All apps", ranked.slice(3)]];
+    const groups = [["Apps", term ? ranked.slice(0, 100) : ranked], ["Open windows", windows], ["Actions", actions]];
+    const best = rows => rows.length ? rows[0].rank + boost(rows[0]) : -1;
+    if (folded)
+        groups.sort((a, b) => best(b[1]) - best(a[1]));
+    return groups;
+}
+
+// [[title, rows], …] → one list with the title on each group's first row (`header`).
+function flatten(groups) {
+    const rows = [];
+    for (const [title, items] of groups)
+        items.forEach((item, index) => rows.push(Object.assign(item, {header: index === 0 ? title : ""})));
+    return rows;
+}
