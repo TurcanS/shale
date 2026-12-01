@@ -676,94 +676,6 @@ def pin_data(pin):
         raise BackendError("failed", "This pin's contents are missing. Unpin it.") from None
 
 
-# Installed by scripts/install-power-max.py; Control → Power offers Max performance when it is there.
-POWER_MAX_UNIT = Path("/etc/systemd/system/shale-power-max.service")
-# Installed by scripts/install-battery.py: shale-charge@<choice>.service sets how the battery charges.
-CHARGE_UNIT = Path("/etc/systemd/system/shale-charge@.service")
-CHARGE_MODES, CHARGE_LIMITS = power.CHARGE_MODES, power.CHARGE_LIMITS
-
-
-def charge_controls():
-    """The laptop battery's charge controls: the charge types the kernel lists (speed, or stopping short of full) and
-    the level charging stops at. {"battery": False} on a desktop; a mouse's or a UPS's battery doesn't count."""
-    batteries = []
-    for supply in sorted(Path("/sys/class/power_supply").glob("*")):
-        try:
-            if (supply / "type").read_text().strip() != "Battery":
-                continue
-            if (supply / "scope").exists() and (supply / "scope").read_text().strip() == "Device":
-                continue
-        except OSError:
-            continue
-        batteries.append(supply)
-    if not batteries:
-        return {"battery": False}
-    modes, mode, limit = [], "", None
-    for battery in batteries:
-        try:
-            words = (battery / "charge_types").read_text().split()
-        except OSError:
-            continue
-        listed = {word.strip("[]") for word in words}
-        modes = [choice for choice in CHARGE_MODES if choice in listed]
-        mode = next((word.strip("[]") for word in words if word.startswith("[")), "")
-        break
-    else:
-        # Kernels before charge_types: Lenovo IdeaPad and LOQ have conservation mode on the platform device only.
-        for conserve in Path("/sys/bus/platform/drivers/ideapad_acpi").glob("*/conservation_mode"):
-            try:
-                mode = "Long_Life" if conserve.read_text().strip() == "1" else "Standard"
-                modes = ["Standard", "Long_Life"]
-                break
-            except OSError:
-                pass
-    for battery in batteries:
-        try:
-            limit = int((battery / "charge_control_end_threshold").read_text())
-            break
-        except (OSError, ValueError):
-            pass
-    return {"battery": True, "modes": modes if len(modes) > 1 else [], "mode": mode, "limit": limit,
-            "ready": CHARGE_UNIT.exists(), "installer": charge_installer()}
-
-
-def charge_installer():
-    """scripts/install-battery.py in this checkout, or in the one an installed shell came from (its SOURCE file)."""
-    folders = [SHELL_FOLDER]
-    try:
-        folders.append(Path((SHELL_FOLDER / "SOURCE").read_text().strip()))
-    except OSError:
-        pass
-    return next((str(script) for folder in folders if (script := folder / "scripts/install-battery.py").is_file()), "")
-
-
-async def set_charge(choice, ask=True):
-    """Runs shale-charge@<choice>.service: a charge type from CHARGE_MODES or a level from CHARGE_LIMITS.
-    Without ask, a missing polkit rule fails instead of bringing up a password prompt."""
-    if not CHARGE_UNIT.exists():
-        raise BackendError("unavailable", f"Install battery charging controls first: sudo python3 {charge_installer() or 'scripts/install-battery.py'} --apply")
-    try:
-        # Without the polkit rule, the polkit agent asks for a password: give it time.
-        await run("systemctl", *(() if ask else ("--no-ask-password",)), "start", f"shale-charge@{choice}.service", timeout=120)
-    except BackendError as error:
-        if error.code != "failed":
-            raise
-        raise BackendError("failed", "The battery didn't take the change. See why: journalctl -u 'shale-charge@*'") from None
-
-
-async def keep_charge():
-    """At start, puts back a charge type or level chosen in Shale: some firmware (ASUS, Framework) forgets it at boot."""
-    wanted = settings()
-    state = await asyncio.to_thread(charge_controls)
-    if not state.get("ready"):
-        return
-    try:
-        if wanted["chargeMode"] in state["modes"] and wanted["chargeMode"] != state["mode"]:
-            await set_charge(wanted["chargeMode"], ask=False)
-        if wanted["chargeLimit"] and state["limit"] is not None and wanted["chargeLimit"] != state["limit"]:
-            await set_charge(str(wanted["chargeLimit"]), ask=False)
-    except BackendError as error:
-        print(f"Battery charging: {error.message}", file=sys.stderr, flush=True)
 # The desktop Note card's one running note: lines with a done mark, readable by you only.
 NOTE = STATE / "note.json"
 MAX_NOTE_LINES = 50
@@ -2359,80 +2271,20 @@ class Backend:
             atomic_json(NOTE, lines)
             return {"lines": lines}
         if method == "battery.charge":
-            return await asyncio.to_thread(charge_controls)
+            return await asyncio.to_thread(power.charge_controls)
         # One change at a time: a charge type, or the level charging stops at. Shale puts it back at start.
         if method == "battery.setCharge":
-            state = await asyncio.to_thread(charge_controls)
-            mode, limit = p.get("mode"), p.get("limit")
-            if mode is not None:
-                if mode not in state.get("modes", []):
-                    raise BackendError("invalid", "Choose a charging mode this battery offers.")
-                await set_charge(mode)
-                save_settings({"chargeMode": mode})
-            elif type(limit) is int and limit in CHARGE_LIMITS and state.get("limit") is not None:
-                await set_charge(str(limit))
-                save_settings({"chargeLimit": limit})
-            else:
-                raise BackendError("invalid", "Choose a level for charging to stop at.")
-            return await asyncio.to_thread(charge_controls)
+            save_settings(await power.change_charge(p))
+            return await asyncio.to_thread(power.charge_controls)
         if method == "power.compositor":
             return await self.compositor_saver(bool(p.get("saver")), bool(p.get("refresh", True)))
         if method.startswith("power."):
-            # tuned-ppd serves these properties but omits them from introspection.
-            # Read the standard Properties interface instead of generated accessors.
-            name = "net.hadess.PowerProfiles"
-            interface = await self.interface(name, "/net/hadess/PowerProfiles", "org.freedesktop.DBus.Properties")
-            properties = await interface.call_get_all(name)
-            available = [x["Profile"].value for x in properties["Profiles"].value]
-            platform = Path("/sys/firmware/acpi/platform_profile")
-            def firmware_custom():
-                try:
-                    return platform.read_text().strip() == "custom"
-                except OSError:
-                    return False
-            def charger_in():
-                # As integration/power-max/shale-power-max checks it: a mains adapter (AC*, ADP*) online.
-                for online in Path("/sys/class/power_supply").glob("A*/online"):
-                    try:
-                        if online.read_text().strip() == "1":
-                            return True
-                    except OSError:
-                        pass
-                return False
-            from dbus_next import Variant
+            props = await self.interface(power.PROFILES, "/net/hadess/PowerProfiles", "org.freedesktop.DBus.Properties")
             if method == "power.set":
-                profile = p.get("profile")
-                if profile not in available:
-                    raise BackendError("invalid", "Select an available power profile.")
-                # Leaving Max performance for Performance: the daemon skips an unchanged profile, so step through Balanced
-                # to make it write the firmware's own limits back.
-                if firmware_custom() and properties["ActiveProfile"].value == profile and "balanced" in available:
-                    await interface.call_set(name, "ActiveProfile", Variant("s", "balanced"))
-                await interface.call_set(name, "ActiveProfile", Variant("s", profile))
-                properties = await interface.call_get_all(name)
-            # Max performance: Performance, then shale-power-max.service (scripts/install-power-max.py) raises the
-            # Lenovo firmware limits to the highest values the firmware allows.
+                await power.set_profile(props, p.get("profile"))
             if method == "power.max":
-                if not POWER_MAX_UNIT.exists():
-                    raise BackendError("unavailable", "Install Max performance first: sudo python3 scripts/install-power-max.py --apply")
-                if "performance" in available:
-                    await interface.call_set(name, "ActiveProfile", Variant("s", "performance"))
-                try:
-                    # Without the polkit rule, the polkit agent asks for a password: give it time.
-                    await run("systemctl", "start", "shale-power-max.service", timeout=120)
-                except BackendError as error:
-                    if error.code != "failed":
-                        raise
-                    # The helper refuses on battery; any other refusal or write error is in its journal.
-                    raise BackendError("failed", "Max performance needs the charger plugged in." if not charger_in()
-                                       else "Could not raise the firmware power limits. See why: journalctl -u shale-power-max") from None
-                properties = await interface.call_get_all(name)
-            try:
-                tuned = "=shale-" in Path("/etc/tuned/ppd.conf").read_text()
-            except OSError:
-                tuned = None  # not tuned-ppd (e.g. power-profiles-daemon): Shale's profiles don't apply
-            return {"active": properties["ActiveProfile"].value, "profiles": available, "tuned": tuned,
-                    "max": firmware_custom(), "maxAvailable": POWER_MAX_UNIT.exists()}
+                await power.max_performance(props)
+            return await power.profiles(props)
         if method == "clipboard.list":
             data = (await run("cliphist", "list")).decode(errors="replace")
             query = str(p.get("query", "")).casefold()
@@ -2912,7 +2764,7 @@ async def main():
                 raise BackendError("invalid", "Expected a method string and params object.")
             result = await asyncio.wait_for(backend.dispatch(method, params), timeout=150)
             response = {"id": identity, "ok": True, "result": result}
-        except BackendError as error:
+        except (BackendError, power.PowerError) as error:
             response = {"id": identity, "ok": False, "error": {"code": error.code, "message": error.message}}
         except asyncio.TimeoutError:
             response = {"id": identity, "ok": False, "error": {"code": "timeout", "message": "The operation timed out."}}
@@ -2986,6 +2838,11 @@ async def main():
     clipboard_keeper = asyncio.create_task(keep_clipboard_history(clipboard))
     system_keeper = asyncio.create_task(keep_system_history(backend))
     watch_keeper = asyncio.create_task(keep_watches())
+    async def keep_charge():
+        try:
+            await power.keep_charge(settings()["chargeMode"], settings()["chargeLimit"])
+        except power.PowerError as error:
+            print(f"Battery charging: {error.message}", file=sys.stderr, flush=True)
     charge_keeper = asyncio.create_task(keep_charge())
     reader = asyncio.StreamReader(limit=1024 * 1024 + 1)
     transport, _ = await asyncio.get_running_loop().connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)

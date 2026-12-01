@@ -6,6 +6,7 @@ import "../core/paths.js" as Paths
 import "../services"
 import "../components" as C
 import "../core/format.js" as Format
+import "../core/power.js" as PowerNames
 
 // Control → Power: the power modes and the battery.
 ColumnLayout {
@@ -42,9 +43,9 @@ ColumnLayout {
         C.ListRow {
             required property string modelData
             Layout.fillWidth: true
-            text: ({"power-saver": "Power saver", "balanced": "Balanced", "performance": "Performance"})[modelData] || modelData
-            subtitle: ({"power-saver": "Longest battery life, quiet fans", "balanced": "Fast when needed, efficient at idle", "performance": "Full CPU and GPU power"})[modelData] || "System power profile"
-            glyph: modelData === "power-saver" ? "leaf" : modelData === "performance" ? "bolt" : "gauge"
+            text: PowerNames.modeName(modelData)
+            subtitle: PowerNames.modeNote(modelData)
+            glyph: PowerNames.modeGlyph(modelData)
             selected: ShellState.profiles.active === modelData && !(modelData === "performance" && maxRow.selected)
             enabled: !control.acting
             Accessible.role: Accessible.RadioButton

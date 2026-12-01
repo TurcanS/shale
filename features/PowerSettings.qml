@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../core"
+import "../core/power.js" as PowerNames
 import "../components" as C
 
 // Settings → Power: the power mode, the lid, the refresh rate in power saver and how the battery charges. Control →
@@ -41,7 +42,7 @@ ColumnLayout {
             label: "Power mode"
             description: modes.length ? "Until you change it; battery rules may switch it" : "Unavailable on this computer"
             enabled: modes.length > 0
-            model: modes.map(mode => ({key: mode, text: ({"power-saver": "Saver", "balanced": "Balanced", "performance": "Performance"})[mode] || mode}))
+            model: modes.map(mode => ({key: mode, text: PowerNames.modeName(mode, true)}))
             current: ShellState.profiles.active || ""
             onActivated: key => Backend.request("power.set", {profile: key}, (r, e) => {
                 if (e)
@@ -85,20 +86,12 @@ ColumnLayout {
         visible: root.chargeShown
         C.ChoiceRow {
             readonly property var modes: root.charge.modes || []
-            readonly property var names: ({"Standard": "Standard", "Long_Life": "Long life", "Fast": "Fast", "Adaptive": "Adaptive", "Trickle": "Trickle"})
-            readonly property var notes: ({
-                "Standard": "Charges to full at the usual speed",
-                "Long_Life": "Stops short of full so the battery wears slower; for a laptop that's mostly plugged in",
-                "Fast": "Charges to full sooner; the battery runs warmer",
-                "Adaptive": "The firmware learns when you usually unplug and charges to full by then",
-                "Trickle": "Charges slowly, for a laptop that stays plugged in"
-            })
             visible: modes.length > 0
             stacked: modes.length > 3
             label: "Charging mode"
-            description: notes[root.charge.mode] || "Your charging limit is in use"
+            description: PowerNames.chargingNote(root.charge.mode)
             enabled: root.charge.ready === true && !root.changing
-            model: modes.map(mode => ({key: mode, text: names[mode] || mode}))
+            model: modes.map(mode => ({key: mode, text: PowerNames.chargingName(mode)}))
             current: root.charge.mode || ""
             onActivated: key => {
                 if (key !== root.charge.mode)

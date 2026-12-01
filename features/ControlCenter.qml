@@ -11,6 +11,7 @@ import "../core/controlItems.js" as ControlItems
 import "../services"
 import "../components" as C
 import "../core/format.js" as Format
+import "../core/power.js" as PowerNames
 
 FocusScope {
     id: root
@@ -19,7 +20,7 @@ FocusScope {
     readonly property string headerNote: {
         if (ShellState.detail !== "")
             return "";
-        const mode = ({"power-saver": "Power saver", "balanced": "Balanced", "performance": "Performance"})[ShellState.profiles.active] || "";
+        const mode = PowerNames.modeName(ShellState.profiles.active);
         if (!Services.batteryAvailable)
             return mode || "Power modes";
         const seconds = Services.batterySeconds;
