@@ -81,7 +81,7 @@ Singleton {
         helper: "The airdrop helper is missing or older than the airdrop command. Settings → AirDrop → Check this computer says how to install it.",
         busy: "Another AirDrop session is running, perhaps in a terminal. Stop it and try again.",
         bluetooth: "Bluetooth is off or missing. Background needs it to hear an iPhone open AirDrop.",
-        link: "The Wi-Fi card couldn't start AirDrop. Settings → AirDrop → Check this computer may say why.",
+        link: "The Wi-Fi card couldn't start AirDrop, or AirDrop stopped partway. Settings → AirDrop → Check this computer may say why.",
         config: "The airdrop command's settings file (~/.config/airdrop/config.toml) can't be read. Fix or remove it, then check again.",
         start: "AirDrop couldn't start. Check this computer may say why.",
         wifi: "Give Wi-Fi back reconnects the network AirDrop paused (airdrop recover).",
@@ -393,8 +393,9 @@ Singleton {
             return;
         }
         if (ev.event === "error") {
-            // A pick the command couldn't take: the device row says so.
-            if (from === "tx" && (ev.code === "input" || ev.code === "busy")) {
+            // A pick the command couldn't take: the device row says so. Without a pick waiting, busy is the radio held
+            // by another AirDrop session (one in a terminal), which the command reports when its search can't start.
+            if (from === "tx" && (ev.code === "input" || ev.code === "busy" && sending)) {
                 if (sending) {
                     const text = String(ev.message || "");
                     setPeer(sending.peerId, {phase: "failed", message: text.charAt(0).toUpperCase() + text.slice(1)});
