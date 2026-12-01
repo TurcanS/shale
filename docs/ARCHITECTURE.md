@@ -12,7 +12,7 @@ shell.qml ── per screen ──┬─ Bar ─────────── B
                           ├─ WallpaperTransition, StayAwake
 shell.qml ── once ────────┴─ LockScreen, ActivityTracker, WallpaperAccent
 
-core/ShellState.qml ── settings, which panel is open, IPC ──┐
+core/ShellState.qml ── settings, which panel is open, IPC ──┐   core/PowerModes, Network, Wallpapers: their own state
 core/Backend.qml ───── JSON lines over stdin/stdout ────────┴── helpers/backend.py (+ helpers/*.py)
 services/*.qml ─────── Quickshell services wrapped for the views (audio, network, Bluetooth, battery, player, …)
 ```
@@ -22,12 +22,12 @@ services/*.qml ─────── Quickshell services wrapped for the views (
 | Folder | What lives there | Change it when |
 |---|---|---|
 | `shell.qml` | The root: one `Variants` per screen with the bar, panel host, widgets, toasts | adding a new kind of window |
-| `core/` | Singletons (`ShellState`, `Backend`, `Theme`) and plain JS libraries (registries, search, icons, colour) | rarely; the registries often |
+| `core/` | Singletons (`ShellState`, `Backend`, `Theme`, and `PowerModes`, `Network`, `Wallpapers` for state that outlives a panel), `settings.json` (every setting) and plain JS libraries (registries, search, icons, colour, power names) | rarely; the registries often |
 | `services/` | Singletons over Quickshell services: `Services` (audio, network, Bluetooth, battery, workspaces), `Focus`, `NowPlaying`, `Note`, `Updates`, `Weather` (one forecast for the bar, lock screen, Sky card and Find), `ActivityTracker`, `WallpaperAccent` | a view needs data no service exposes yet |
 | `components/` | Shared controls in the Rack style: `Button`, `Switch`, `Segmented`, `ListRow`, `SettingRow`, `QuickTile`, `Card`, `Group`, `EdgeFade`, … | a control is used by two or more views |
 | `features/` | Views: the bar, every panel and its parts, the lock screen, toasts, widgets | most changes |
-| `helpers/` | The Python helper (`backend.py`) and its modules, one per area (`weather.py`, `sysmon.py`, `activity.py`, …) | a view needs the system to do something |
-| `scripts/` | The `shale` command, install and session scripts, icon and emoji builders | |
+| `helpers/` | The Python helper (`backend.py`) and its modules, one per area (`settings_schema.py`, `power.py`, `clipboard.py`, `notes.py`, `weather.py`, `sysmon.py`, `activity.py`, …); `root_units.py` starts the root helpers | a view needs the system to do something |
+| `scripts/` | The `shale` command, install and session scripts, icon and emoji builders; `root_install.py` is what the root helpers' installers (`install-battery.py`, `install-power-max.py`, …) share | |
 | `assets/` | Bundled fonts (with their licences), icons, emoji data, shaders | |
 
 ## Panels
@@ -41,7 +41,7 @@ runs the rise-and-fade entrance. `PanelContent` draws the case and header and lo
 `source` map. A page tells the case what it needs through plain properties: `title`, `panelWidth`, `panelHeight`
 (a binding, so a page can follow its content), `showHeader`, `headerNote`, `headerCount`, `headerChip`,
 `headerTools`, `canGoBack` / `back()`. Pages are unloaded when the panel closes, so state that must outlive a panel
-belongs in `ShellState` or a service.
+belongs in `ShellState`, a `core/` singleton of its own (`PowerModes`, `Network`, `Wallpapers`) or a service.
 
 Big panels are split into files named after the panel: `ControlCenter.qml` holds Control's state and requests and
 its home view; `ControlWifi.qml`, `ControlBluetooth.qml`, `ControlSound.qml` and `ControlPower.qml` are its detail views and get the
@@ -59,15 +59,21 @@ page as `control`; `ControlStrip.qml`, `ControlModuleHeader.qml` and the other `
 `stopped` if the helper exits (it restarts after 5 s), or with a timeout after three minutes. The helper runs each
 request as its own task, so replies can arrive in any order; a view that sends a request again before the last reply
 keeps a counter and ignores late replies (see `requestGeneration` in `ControlCenter.qml`, `generation` in
-`Wallpaper.qml`). Methods are dispatched in `Backend.dispatch` in `helpers/backend.py`, grouped by prefix
-(`wifi.*`, `bluetooth.*`, `system.*`, `activity.*`, …).
+`Wallpaper.qml`). A failure is recorded as Diagnostics' last error unless the call passes `{silent: true}`: do that
+for requests that fail in the ordinary course of typing or polling (the calculator, a weather search). Methods are
+dispatched in `Backend.dispatch` in `helpers/backend.py`, grouped by prefix (`wifi.*`, `bluetooth.*`, `system.*`,
+`activity.*`, …); an area with its own module gets one line there (`clipboard.*` goes to `Clipboard.request`, `power.*`
+and `battery.*` to `power.py`). Each module takes what it reaches outside itself as arguments (a `sys` root, a
+command runner, a D-Bus proxy, a folder), so a test can pass stand-ins.
 
 ## Settings
 
-1. `helpers/backend.py` owns the file (`~/.config/shale/config.json`): `DEFAULTS` gives every key its default and
-   type, `check_setting` validates a value. A new setting starts here.
-2. `ShellState.setting(key, fallback)` reads; `ShellState.setSetting(key, value)` writes and saves 350 ms later
-   (`settings.set`). Bindings on `setting(…)` update everywhere at once.
+1. `core/settings.json` lists every setting: its default, the values it takes (`choices`) or a named `check` in
+   `helpers/settings_schema.py`, the message for a value it can't take, its Settings `page` (whose reset puts it
+   back) and whether it is `private` to this computer. A new setting starts here. The helper owns the file
+   (`~/.config/shale/config.json`) and validates against this table; the shell reads the same table at start.
+2. `ShellState.setting(key)` reads (no fallback: the default comes from the table); `ShellState.setSetting(key,
+   value)` writes and saves 350 ms later (`settings.set`). Bindings on `setting(…)` update everywhere at once.
 3. The Settings panel shows a row for it: `features/Settings.qml` holds the categories and places their pages, one
    `*Settings.qml` file each (`GeneralSettings.qml`, `PowerSettings.qml`, …). Rows are `SettingRow`, `ChoiceRow`,
    `SettingToggle`, `FolderField`, `OpenRow` or `ValueRow` inside a `Group`; give a row `settingKey` (the toggles
@@ -77,8 +83,8 @@ keeps a counter and ignores late replies (see `requestGeneration` in `ControlCen
 
 ## Registries
 
-Lists the user can rearrange live in plain JS files, each mirrored by a list of IDs in `helpers/backend.py` that
-checks saved values:
+Lists the user can rearrange live in plain JS files, each mirrored by a list of IDs in `helpers/settings_schema.py`
+that checks saved values:
 
 | File | What | Checked by |
 |---|---|---|
@@ -115,6 +121,9 @@ checks saved values:
   them), an entry in `core/parts.js`, its ID in `WIDGET_CARDS`.
 - **A bar item:** an entry in `core/barItems.js`, its ID in `BAR_ITEMS`, a `Bar<Name>.qml` file (a `BarKey`,
   `BarLiveChip` or `BarStatusPart` with `required property var bar`) and its `Component` in `BarContent.qml`.
-- **A setting:** the default and check in `backend.py`, a row on its Settings page.
+- **A setting:** an entry in `core/settings.json` (and a named check in `settings_schema.py` if a list of choices
+  can't describe it), a row on its Settings page.
 - **A helper method:** a branch in `Backend.dispatch` (or the module it belongs to); return plain JSON and raise
-  `BackendError(code, message)` with a message the user can read.
+  `RequestError(code, message)` (`helpers/errors.py`; `BackendError` in `backend.py`) with a message the user can read.
+- **A root helper:** a script and a unit under `integration/<name>/` with a polkit rule, an installer that is a short
+  spec over `scripts/root_install.py`, and `root_units.start(unit)` from the module that needs it.
