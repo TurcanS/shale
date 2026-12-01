@@ -1,6 +1,7 @@
 """Power: the laptop battery and charger, how the battery charges, and the power modes (power-profiles-daemon or
 tuned-ppd over D-Bus, plus Lenovo's Max performance). Everything it reads under /sys goes through a `sys` root, so a
 test can hand it a fake tree; the D-Bus properties and the root units come in as arguments too."""
+import asyncio
 from pathlib import Path
 
 from errors import RequestError
@@ -75,6 +76,13 @@ def charge_state(sys=SYS):
     return {"battery": True, "modes": modes if len(modes) > 1 else [], "mode": mode, "limit": limit}
 
 
+def has_charge_controls(sys=SYS):
+    """A laptop battery here has something the root helper can set: charge types, a stop level, or Lenovo's older
+    conservation mode. Broader than charge_state, which offers only the types Shale names."""
+    return any((battery / "charge_types").exists() or (battery / "charge_control_end_threshold").exists()
+               for battery in batteries(sys)) or any((sys / "bus/platform/drivers/ideapad_acpi").glob("*/conservation_mode"))
+
+
 def charge_controls(sys=SYS, units=root_units.UNITS):
     """charge_state(), with whether the root helper that changes it is installed and the installer that adds it."""
     state = charge_state(sys)
@@ -96,7 +104,8 @@ async def set_charge(choice, ask=True, start=root_units.start):
 async def change_charge(change, sys=SYS, start=root_units.start):
     """One change, {mode} or {limit}, checked against what this battery offers. Returns the setting to save so the
     choice comes back at start (see keep_charge)."""
-    state = charge_state(sys)
+    # Off the event loop: some firmware answers battery reads slowly.
+    state = await asyncio.to_thread(charge_state, sys)
     mode, limit = change.get("mode"), change.get("limit")
     if mode is not None:
         if mode not in state.get("modes", []):
@@ -109,10 +118,12 @@ async def change_charge(change, sys=SYS, start=root_units.start):
     raise PowerError("invalid", "Choose a level for charging to stop at.")
 
 
-async def keep_charge(mode, limit, sys=SYS, start=root_units.start):
+async def keep_charge(mode, limit, sys=SYS, units=root_units.UNITS, start=root_units.start):
     """Puts back a charge type or level chosen in Shale ("" and 0: none), quietly: some firmware (ASUS, Framework)
-    forgets it at boot, and nobody asked for a password prompt at login."""
-    state = charge_state(sys)
+    forgets it at boot, and nobody asked for a password prompt at login. Nothing to do once the root helper is gone."""
+    if not (mode or limit) or not root_units.installed(CHARGE_UNIT, units):
+        return
+    state = await asyncio.to_thread(charge_state, sys)
     if mode in state.get("modes", []) and mode != state["mode"]:
         await set_charge(mode, ask=False, start=start)
     if limit and state.get("limit") is not None and limit != state["limit"]:
@@ -154,7 +165,7 @@ async def max_performance(props, sys=SYS, units=root_units.UNITS, start=root_uni
     if "performance" in state["profiles"]:
         await activate(props, "performance")
     try:
-        await start(MAX_UNIT, True)
+        await start(MAX_UNIT, True, units)
     except (root_units.Missing, root_units.Failed):
         raise PowerError("failed", "Max performance needs the charger plugged in." if not charger_in(sys)
                          else "Could not raise the firmware power limits. See why: journalctl -u shale-power-max") from None

@@ -177,8 +177,8 @@ CHECKS = {
     "appUsage": lambda value: counts(value, 250, 300),
     "emojiUsage": lambda value: counts(value, 100, 64),
     "eqPreset": lambda value: value in (*equalizer.PRESETS, "custom"),
-    "bluetoothAddresses": lambda value: len(value) <= 32 and len(set(value)) == len(value)
-                                        and all(isinstance(a, str) and bluetooth_keep.ADDRESS.match(a) for a in value),
+    "bluetoothAddresses": lambda value: len(value) <= 32 and all(isinstance(a, str) and bluetooth_keep.ADDRESS.match(a) for a in value)
+                                        and len(set(value)) == len(value),
     "weatherUnits": lambda value: value in weather.UNITS,
     "focusSession": focus_session,
     "timers": lambda value: len(value) <= 10 and all(isinstance(t, dict) and set(t) == {"label", "ends", "seconds"}
@@ -188,8 +188,8 @@ CHECKS = {
     "runHistory": lambda value: len(value) <= 20 and all(isinstance(c, str) and 0 < len(c) <= 500 for c in value),
     "barLayout": bar_layout,
     "controlLayout": control_layout,
-    "widgetCards": lambda value: len(value) <= MAX_WIDGET_CARDS and len(set(value)) == len(value)
-                                 and all(isinstance(card, str) and card in WIDGET_CARDS for card in value),
+    "widgetCards": lambda value: len(value) <= MAX_WIDGET_CARDS and all(isinstance(card, str) and card in WIDGET_CARDS for card in value)
+                                 and len(set(value)) == len(value),
     # "" and 0: Shale leaves the firmware's choice alone.
     "chargeMode": lambda value: value == "" or value in power.CHARGE_MODES,
     "chargeLimit": lambda value: value == 0 or value in power.CHARGE_LIMITS,
@@ -207,5 +207,11 @@ def check(key, value):
         raise ValueError(f"Incorrect type for {key}.")
     if "choices" in entry and value not in entry["choices"]:
         raise ValueError(entry["message"])
-    if "check" in entry and not CHECKS[entry["check"]](value):
-        raise ValueError(entry["message"])
+    try:
+        usable = "check" not in entry or CHECKS[entry["check"]](value)
+    except (TypeError, AttributeError, KeyError):
+        # A value of the right type with the wrong things inside (a list in a list, an object without its fields): a
+        # hand-edited or imported file costs only this setting.
+        usable = False
+    if not usable:
+        raise ValueError(entry.get("message", f"Incorrect {key}."))

@@ -17,8 +17,9 @@ def note_line(line):
 
 
 class Note:
-    def __init__(self, path):
-        self.path = path
+    """`write(path, value)` saves JSON whole; the helper passes its own, which also keeps its state folder private."""
+    def __init__(self, path, write=atomic_json):
+        self.path, self.write = path, write
 
     def lines(self):
         try:
@@ -32,7 +33,7 @@ class Note:
         checked = [note_line(line) for line in lines] if isinstance(lines, list) and len(lines) <= MAX_LINES else [None]
         if None in checked:
             raise RequestError("invalid", f"A note holds up to {MAX_LINES} lines of up to {MAX_TEXT} characters.")
-        atomic_json(self.path, checked)
+        self.write(self.path, checked)
         return checked
 
     def add(self, text):
@@ -41,5 +42,5 @@ class Note:
         if line is None:
             raise RequestError("invalid", f"Write a line of up to {MAX_TEXT} characters.")
         lines = (self.lines() + [line])[-MAX_LINES:]
-        atomic_json(self.path, lines)
+        self.write(self.path, lines)
         return lines

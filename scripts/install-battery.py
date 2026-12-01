@@ -13,8 +13,7 @@ SOURCE = SCRIPT.parents[1] / 'integration/battery'
 FILES = root.files('shale-charge', 'shale-charge@.service', '50-shale-charge.rules')
 
 def install(apply):
-    state = power.charge_state()
-    if not (state['battery'] and (state['modes'] or state['limit'] is not None)):
+    if not power.has_charge_controls():
         raise ValueError('This laptop\'s battery has no charging controls the kernel offers (charge_types or '
                          'charge_control_end_threshold), or this is a desktop.')
     if root.plan(root.writes(FILES) + ['RELOAD systemd'], apply):

@@ -12,8 +12,9 @@ FIELDS = ("id", "summary", "body", "appName", "appIcon", "urgency", "timestamp")
 
 
 class History:
-    def __init__(self, path, clock=time.time):
-        self.path, self.clock = path, clock
+    """`write_json(path, value)` saves JSON whole; the helper passes its own, which also keeps its state folder private."""
+    def __init__(self, path, clock=time.time, write_json=atomic_json):
+        self.path, self.clock, self.write_json = path, clock, write_json
 
     def cutoff(self):
         return (self.clock() - KEEP_SECONDS) * 1000
@@ -37,5 +38,5 @@ class History:
         if not isinstance(entries, list):
             raise RequestError("invalid", "Expected notification entries.")
         cutoff = self.cutoff()
-        atomic_json(self.path, [{k: x[k] for k in FIELDS if k in x} for x in entries[:MAX_ENTRIES]
+        self.write_json(self.path, [{k: x[k] for k in FIELDS if k in x} for x in entries[:MAX_ENTRIES]
                                 if isinstance(x, dict) and x.get("timestamp", 0) > cutoff])

@@ -711,8 +711,8 @@ class Backend:
         # Outputs changed in Settings → Displays and not yet kept: {name: {"previous": rule, "task": revert task}}.
         self.display_pending = {}
         self.clipboard = Clipboard(STATE / "clipboard-pins", CACHE / "clipboard", run, probe)
-        self.note = Note(STATE / "note.json")
-        self.notifications = notifications.History(STATE / "notifications.json")
+        self.note = Note(STATE / "note.json", write=atomic_json)
+        self.notifications = notifications.History(STATE / "notifications.json", write_json=atomic_json)
         # Counts the system buses connected so far: watches set up on an earlier one are set up again.
         self.bus_generation = 0
         # Introspection of objects that all look alike (access points, saved connections), by a caller's key.

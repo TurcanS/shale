@@ -36,9 +36,15 @@ async def systemctl(*args, timeout=120):
         raise Failed("systemctl isn't installed.") from None
     try:
         return await asyncio.wait_for(process.wait(), timeout)
-    except asyncio.TimeoutError:
-        process.kill()
-        await process.wait()
+    except (asyncio.TimeoutError, asyncio.CancelledError) as error:
+        # A request cancelled (or the helper stopping) takes its systemctl, and any password prompt, with it.
+        try:
+            process.kill()
+        except ProcessLookupError:
+            pass
+        await asyncio.shield(process.wait())
+        if isinstance(error, asyncio.CancelledError):
+            raise
         raise Failed(f"systemctl {' '.join(args)} took too long.") from None
 
 
