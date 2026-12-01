@@ -32,6 +32,9 @@ from runtime import runtime_base
 import bluetooth_keep
 import clipboard_watch
 from clipboard import Clipboard
+from notes import Note
+import notifications
+import storage
 import equalizer
 import displays
 import weather
@@ -192,16 +195,7 @@ def atomic_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     if path.parent == STATE and path.parent.stat().st_mode & 0o077:
         path.parent.chmod(0o700)  # made by an earlier installer with the usual permissions
-    fd, name = tempfile.mkstemp(prefix=".shale-", dir=path.parent)
-    try:
-        with os.fdopen(fd, "w") as stream:
-            json.dump(value, stream, ensure_ascii=False)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(name, path)
-    finally:
-        if os.path.exists(name):
-            os.unlink(name)
+    storage.atomic_json(path, value)
 
 def check_setting(key, value):
     """Raises an "invalid" error for a value of a known setting that the shell can't use."""
@@ -520,28 +514,6 @@ PROBES = ThreadPoolExecutor(max_workers=2, thread_name_prefix="probe")
 async def probe(function, *args, timeout):
     return await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(PROBES, function, *args), timeout)
 
-# The desktop Note card's one running note: lines with a done mark, readable by you only.
-NOTE = STATE / "note.json"
-MAX_NOTE_LINES = 50
-MAX_NOTE_TEXT = 200
-
-
-def note_line(line):
-    """A note line as stored, or None: one line of text and whether it is done."""
-    if not (isinstance(line, dict) and set(line) == {"text", "done"} and isinstance(line["text"], str) and type(line["done"]) is bool):
-        return None
-    text = " ".join(line["text"].split())
-    return {"text": text, "done": line["done"]} if 0 < len(text) <= MAX_NOTE_TEXT else None
-
-
-def note_lines():
-    try:
-        lines = json.loads(NOTE.read_text())
-    except (OSError, ValueError):
-        return []
-    return [line for line in map(note_line, lines) if line][-MAX_NOTE_LINES:] if isinstance(lines, list) else []
-
-
 PROPERTIES = "org.freedesktop.DBus.Properties"
 SERVICE_MISSING = ("org.freedesktop.DBus.Error.ServiceUnknown", "org.freedesktop.DBus.Error.NameHasNoOwner")
 FLATPAK_SCOPE = re.compile(r"app-flatpak-([A-Za-z0-9_.-]+?)-\d+\.scope")
@@ -739,6 +711,8 @@ class Backend:
         # Outputs changed in Settings → Displays and not yet kept: {name: {"previous": rule, "task": revert task}}.
         self.display_pending = {}
         self.clipboard = Clipboard(STATE / "clipboard-pins", CACHE / "clipboard", run, probe)
+        self.note = Note(STATE / "note.json")
+        self.notifications = notifications.History(STATE / "notifications.json")
         # Counts the system buses connected so far: watches set up on an earlier one are set up again.
         self.bus_generation = 0
         # Introspection of objects that all look alike (access points, saved connections), by a caller's key.
@@ -2017,25 +1991,9 @@ class Backend:
         if method.startswith("clipboard."):
             return await self.clipboard.request(method.removeprefix("clipboard."), p)
         if method == "notifications.get":
-            if not settings()["persistNotifications"]:
-                return {"entries": []}
-            try:
-                history = json.loads((STATE / "notifications.json").read_text())
-            except (OSError, ValueError):
-                history = []
-            cutoff = (time.time() - 7 * 86400) * 1000
-            return {"entries": [x for x in history if isinstance(x, dict) and x.get("timestamp", 0) > cutoff][:200]}
+            return {"entries": self.notifications.read(settings()["persistNotifications"])}
         if method == "notifications.set":
-            path = STATE / "notifications.json"
-            if not settings()["persistNotifications"]:
-                path.unlink(missing_ok=True)
-                return {"done": True}
-            entries = p.get("entries", [])
-            if not isinstance(entries, list):
-                raise BackendError("invalid", "Expected notification entries.")
-            cutoff = (time.time() - 7 * 86400) * 1000
-            allowed = ("id", "summary", "body", "appName", "appIcon", "urgency", "timestamp")
-            atomic_json(path, [{k: x[k] for k in allowed if k in x} for x in entries[:200] if isinstance(x, dict) and x.get("timestamp", 0) > cutoff])
+            self.notifications.write(p.get("entries", []), settings()["persistNotifications"])
             return {"done": True}
         # Files dropped or picked for AirDrop: which exist, and their sizes for the share card.
         if method == "airdrop.stat":
@@ -2045,22 +2003,11 @@ class Backend:
             items = await asyncio.to_thread(lambda: [staged_item(path) for path in paths])
             return {"items": [item for item in items if item]}
         if method == "note.get":
-            return {"lines": note_lines()}
+            return {"lines": self.note.lines()}
         if method == "note.set":
-            lines = p.get("lines")
-            checked = [note_line(line) for line in lines] if isinstance(lines, list) and len(lines) <= MAX_NOTE_LINES else [None]
-            if None in checked:
-                raise BackendError("invalid", f"A note holds up to {MAX_NOTE_LINES} lines of up to {MAX_NOTE_TEXT} characters.")
-            atomic_json(NOTE, checked)
-            return {"lines": checked}
-        # A line from Find ("note …") or the card; the oldest lines make room once the note is full.
+            return {"lines": self.note.replace(p.get("lines"))}
         if method == "note.add":
-            line = note_line({"text": p.get("text"), "done": False})
-            if line is None:
-                raise BackendError("invalid", f"Write a line of up to {MAX_NOTE_TEXT} characters.")
-            lines = (note_lines() + [line])[-MAX_NOTE_LINES:]
-            atomic_json(NOTE, lines)
-            return {"lines": lines}
+            return {"lines": self.note.add(p.get("text"))}
         if method == "battery.charge":
             return await asyncio.to_thread(power.charge_controls)
         # One change at a time: a charge type, or the level charging stops at. Shale puts it back at start.

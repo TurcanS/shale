@@ -13,6 +13,7 @@ import tempfile
 from urllib.parse import unquote, urlsplit
 
 from errors import RequestError
+from storage import atomic_json
 
 ENTRY_ID = re.compile(r"[0-9]+")
 
@@ -185,17 +186,7 @@ class Clipboard:
         return pins
 
     def save_pins(self, pins):
-        self.pins_folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-        fd, name = tempfile.mkstemp(prefix=".shale-", dir=self.pins_folder)
-        try:
-            with os.fdopen(fd, "w") as stream:
-                json.dump(pins, stream, ensure_ascii=False)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(name, self.pins_folder / "pins.json")
-        finally:
-            if os.path.exists(name):
-                os.unlink(name)
+        atomic_json(self.pins_folder / "pins.json", pins)
 
     def find_pin(self, identity, pins=None):
         """The pin with this id, else an error; the file name was checked when the index was read."""
