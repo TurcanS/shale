@@ -4,7 +4,6 @@ import ast
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import datetime
-import hashlib
 import importlib.util
 import ipaddress
 import json
@@ -23,7 +22,6 @@ import sys
 import tempfile
 import time
 import traceback
-from urllib.parse import unquote, urlsplit
 import wallpaper
 import wallhaven
 import wallpaperscom
@@ -33,6 +31,7 @@ import sysmon
 from runtime import runtime_base
 import bluetooth_keep
 import clipboard_watch
+from clipboard import Clipboard
 import equalizer
 import displays
 import weather
@@ -41,6 +40,7 @@ import shortcuts
 import update
 import power
 import settings_schema
+from errors import RequestError
 from settings_schema import DEFAULTS, PRIVATE_KEYS, RESTORE_KEEPS, TERMINALS
 
 def airdrop_command():
@@ -185,10 +185,8 @@ def log_unexpected(error, context):
         detail = "".join(traceback.format_exception(error))
     print(f"{context} failed:\n{detail}", end="", file=sys.stderr, flush=True)
 
-class BackendError(Exception):
-    def __init__(self, code, message):
-        self.code, self.message = code, message
-        super().__init__(message)
+# Every helper module raises this; the request loop answers with its code and message.
+BackendError = RequestError
 
 def atomic_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -522,160 +520,6 @@ PROBES = ThreadPoolExecutor(max_workers=2, thread_name_prefix="probe")
 async def probe(function, *args, timeout):
     return await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(PROBES, function, *args), timeout)
 
-ENTRY_ID = re.compile(r"[0-9]+")
-
-def clipboard_entry(value):
-    """A cliphist list line ("id<TAB>preview") from a request, or an "invalid" error."""
-    entry = str(value or "")
-    if not ENTRY_ID.fullmatch(entry.partition("\t")[0]) or "\n" in entry:
-        raise BackendError("invalid", "Select a clipboard entry.")
-    return entry
-
-
-BINARY_ENTRY = re.compile(r"^\[\[ binary data (?P<size>[\d.]+ \w+) (?P<kind>\w+)(?: (?P<width>\d+)x(?P<height>\d+))? \]\]$")
-
-
-def clipboard_label(text):
-    """Readable label for cliphist's binary summaries, e.g. "Image · PNG · 1920×1080 · 1.2 MiB"."""
-    match = BINARY_ENTRY.match(text.strip()) if "[[" in text[:4] else None
-    if not match:
-        return ""
-    kind = match["kind"].lower()
-    image = kind in ("png", "jpeg", "jpg", "gif", "webp", "bmp", "svg", "tiff", "avif")
-    parts = ["Image" if image else "Data", match["kind"].upper()]
-    if match["width"]:
-        parts.append(match["width"] + "×" + match["height"])
-    parts.append(match["size"])
-    return " · ".join(parts)
-
-
-# Six or eight digits only: "#123" and "#bad" are far more often issue numbers and hashtags.
-HEX_COLOR = re.compile(r"#([0-9a-f]{6}|[0-9a-f]{8})", re.IGNORECASE)
-RGB_COLOR = re.compile(r"rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*\d*\.?\d+%?\s*)?\)", re.IGNORECASE)
-
-
-def clipboard_color(text):
-    """"#rrggbb" for a copied hex or rgb() color, else "". Alpha is dropped: QML reads #aarrggbb."""
-    if match := HEX_COLOR.fullmatch(text):
-        return "#" + match[1][:6].lower()
-    if (match := RGB_COLOR.fullmatch(text)) and all(int(channel) <= 255 for channel in match.groups()):
-        return "#" + ''.join(f"{int(channel):02x}" for channel in match.groups())
-    return ""
-
-
-LINK = re.compile(r"https?://\S+", re.IGNORECASE)
-
-
-def clipboard_link(text):
-    if not LINK.fullmatch(text):
-        return False
-    try:
-        return bool(urlsplit(text).hostname)
-    except ValueError:
-        return False
-
-
-def clipboard_path(text):
-    """The existing local file or folder a copied path or file:// URL names, else None."""
-    if "\n" in text:
-        return None
-    if text.startswith("file://"):
-        try:
-            parts = urlsplit(text)
-        except ValueError:
-            return None
-        if parts.netloc not in ("", "localhost"):
-            return None
-        text = unquote(parts.path)
-    elif not text.startswith(("/", "~/")):
-        return None
-    try:
-        path = Path(text).expanduser()
-        return path if path.is_absolute() and path.exists() else None
-    except (OSError, ValueError, RuntimeError):
-        return None
-
-
-def clipboard_kind(text):
-    """A color or link in a cliphist preview line, which ends in "…" when cut. Most lines are neither,
-    so the first character settles them before any pattern runs. Paths need the disk: see path_kinds."""
-    first = text[:1]
-    if first in ("#", "r", "R") and (color := clipboard_color(text)):
-        return {"kind": "color", "color": color}
-    if first in ("h", "H") and clipboard_link(text.removesuffix("…")):
-        return {"kind": "link"}
-    return {}
-
-
-def path_kinds(texts):
-    """{"kind": "path", "folder": bool} for each text naming an existing file or folder, else None."""
-    paths = [clipboard_path(text) for text in texts]
-    return [{"kind": "path", "folder": path.is_dir()} if path else None for path in paths]
-
-
-def clipboard_target(text):
-    """What Open does with a full clipboard entry: a link opens; a file is only shown in its folder,
-    since anything can put a path on the clipboard and opening it could run it."""
-    if clipboard_link(text):
-        return {"url": text}
-    if path := clipboard_path(text):
-        return {"path": str(path if path.is_dir() else path.parent)}
-    return None
-
-
-# Pinned clipboard entries live outside cliphist, so a wipe or cliphist's own trimming never takes them: an index of
-# {"pin", "text" (cliphist's preview line), "file"} and each entry's full contents beside it, readable by you only.
-CLIPBOARD_PINS = STATE / "clipboard-pins"
-PIN_ID = re.compile(r"[0-9a-f]{16}")
-PIN_FILE = re.compile(r"[0-9a-f]{16}\.(png|jpg|data)")
-MAX_PINS = 50
-
-
-def clipboard_pins():
-    try:
-        pins = json.loads((CLIPBOARD_PINS / "pins.json").read_text())
-    except (OSError, ValueError):
-        return []
-    if not isinstance(pins, list):
-        return []
-    pins = [pin for pin in pins if isinstance(pin, dict) and isinstance(pin.get("text"), str)
-            and PIN_ID.fullmatch(str(pin.get("pin", ""))) and PIN_FILE.fullmatch(str(pin.get("file", "")))]
-    for pin in pins:
-        # Pins saved before they carried their contents' hash get it from their file.
-        if not re.fullmatch(r"[0-9a-f]{40}", str(pin.get("sha", ""))):
-            if pin["pin"] not in PIN_HASHES:
-                try:
-                    PIN_HASHES[pin["pin"]] = hashlib.sha1((CLIPBOARD_PINS / pin["file"]).read_bytes()).hexdigest()
-                except OSError:
-                    PIN_HASHES[pin["pin"]] = ""
-            pin["sha"] = PIN_HASHES[pin["pin"]]
-    return pins
-
-
-PIN_HASHES = {}
-
-
-def ambiguous_preview(text):
-    """cliphist's preview line doesn't settle what an entry holds: images of one size share a line, and long
-    text is cut."""
-    return text.endswith("…") or bool(clipboard_label(text))
-
-
-def clipboard_pin(pins, identity):
-    """The pin with this id, else an error; the file name was checked when the index was read."""
-    pin = next((pin for pin in pins if pin["pin"] == identity), None) if PIN_ID.fullmatch(str(identity)) else None
-    if pin is None:
-        raise BackendError("invalid", "That pin is gone.")
-    return pin
-
-
-def pin_data(pin):
-    try:
-        return (CLIPBOARD_PINS / pin["file"]).read_bytes()
-    except OSError:
-        raise BackendError("failed", "This pin's contents are missing. Unpin it.") from None
-
-
 # The desktop Note card's one running note: lines with a done mark, readable by you only.
 NOTE = STATE / "note.json"
 MAX_NOTE_LINES = 50
@@ -894,12 +738,7 @@ class Backend:
         self.display_lock = asyncio.Lock()
         # Outputs changed in Settings → Displays and not yet kept: {name: {"previous": rule, "task": revert task}}.
         self.display_pending = {}
-        # Clipboard entries deleted, and wipes so far: a preview still being decoded for one must not be saved after.
-        self.clipboard_deleted = set()
-        self.clipboard_wipes = 0
-        self.clipboard_pin_lock = asyncio.Lock()
-        # sha1 of history entries' contents by cliphist id, worked out only for entries that look like a pin.
-        self.clipboard_hashes = {}
+        self.clipboard = Clipboard(STATE / "clipboard-pins", CACHE / "clipboard", run, probe)
         # Counts the system buses connected so far: watches set up on an earlier one are set up again.
         self.bus_generation = 0
         # Introspection of objects that all look alike (access points, saved connections), by a caller's key.
@@ -937,28 +776,6 @@ class Backend:
         proxy = self.bus.get_proxy_object(name, path, intro).get_interface(interface)
         return proxy if timeout is None else TimedInterface(proxy, timeout)
 
-    async def entry_hash(self, line):
-        """sha1 of a history entry's contents ("" if it can't be read), remembered by its cliphist id."""
-        identity = line.partition("\t")[0]
-        if identity not in self.clipboard_hashes:
-            if len(self.clipboard_hashes) > 2000:
-                self.clipboard_hashes.clear()
-            try:
-                self.clipboard_hashes[identity] = hashlib.sha1(await run("cliphist", "decode", data=line.encode())).hexdigest()
-            except BackendError:
-                return ""
-        return self.clipboard_hashes[identity]
-
-    async def same_as_pin(self, line, pins):
-        """Whether a history line holds what one of `pins` holds. The preview line settles it for short text;
-        images and cut text are compared by their contents."""
-        text = line.partition("\t")[2]
-        matches = [pin for pin in pins if pin["text"] == text]
-        if not matches:
-            return False
-        if not ambiguous_preview(text) or not all(pin["sha"] for pin in matches):
-            return True
-        return await self.entry_hash(line) in {pin["sha"] for pin in matches}
 
     async def session_call(self, destination, path, interface, member, signature="", body=()):
         """One call on the session bus, without introspection; returns the reply body."""
@@ -2197,34 +2014,8 @@ class Backend:
             device = current["device"]
             await run("brightnessctl", "-d", device, "set", str(max(1, min(100, round(value * 100)))) + "%")
             return self.brightness()
-        if method == "clipboard.write":
-            await run("wl-copy", data=str(p.get("text", "")).encode())
-            return {"done": True}
-        if method == "clipboard.thumbnail":
-            entry = clipboard_entry(p.get("entry"))
-            identity = entry.partition("\t")[0]
-            wipes = self.clipboard_wipes
-            data = await run("cliphist", "decode", data=entry.encode())
-            if identity in self.clipboard_deleted or wipes != self.clipboard_wipes:
-                return {"path": ""}
-            extension = ".png" if data.startswith(b"\x89PNG\r\n\x1a\n") else ".jpg" if data.startswith(b"\xff\xd8\xff") else None
-            if extension is None or len(data) > 20 * 1024 * 1024:
-                return {"path": ""}
-            folder = CACHE / "clipboard"
-            folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-            for stale in sorted(folder.glob("*"), key=modified, reverse=True)[31:]:
-                stale.unlink(missing_ok=True)
-            path = folder / (identity + extension)
-            # Written whole and private before it takes its name: the shell may be loading the old one.
-            fd, name = tempfile.mkstemp(prefix=".shale-", dir=folder)
-            try:
-                with os.fdopen(fd, "wb") as stream:
-                    stream.write(data)
-                os.replace(name, path)
-            finally:
-                if os.path.exists(name):
-                    os.unlink(name)
-            return {"path": str(path)}
+        if method.startswith("clipboard."):
+            return await self.clipboard.request(method.removeprefix("clipboard."), p)
         if method == "notifications.get":
             if not settings()["persistNotifications"]:
                 return {"entries": []}
@@ -2285,146 +2076,6 @@ class Backend:
             if method == "power.max":
                 await power.max_performance(props)
             return await power.profiles(props)
-        if method == "clipboard.list":
-            data = (await run("cliphist", "list")).decode(errors="replace")
-            query = str(p.get("query", "")).casefold()
-            limit = min(1000, max(1, int(number(p, "limit", 100))))
-            saved, pins = clipboard_pins(), []
-            for pin in saved:
-                if query in pin["text"].casefold():
-                    entry = {"pin": pin["pin"], "text": pin["text"]}
-                    if label := clipboard_label(pin["text"]):
-                        entry["label"] = label
-                        if not pin["file"].endswith(".data"):
-                            entry["image"] = str(CLIPBOARD_PINS / pin["file"])
-                    pins.append(entry)
-            # Copying a pin puts it back in cliphist; it shows once, as the pin.
-            pinned = {pin["text"] for pin in saved}
-            entries = []
-            for line in data.splitlines():
-                identity, _, text = line.partition("\t")
-                if query in text.casefold() and not (text in pinned and await self.same_as_pin(line, saved)):
-                    entry = {"id": identity, "text": text, "raw": line}
-                    label = clipboard_label(text)
-                    if label:
-                        entry["label"] = label
-                    entries.append(entry)
-                if len(entries) >= limit:
-                    break
-            paths = []
-            for entry in pins + entries:
-                text = entry["text"].strip()
-                if "label" in entry:
-                    continue
-                if kind := clipboard_kind(text):
-                    entry.update(kind)
-                elif text.startswith(("/", "~/", "file://")) and not text.endswith("…"):
-                    paths.append((entry, text))
-            if paths:
-                try:
-                    kinds = await probe(path_kinds, [text for _, text in paths], timeout=1)
-                except asyncio.TimeoutError:
-                    # A hung network mount must not hold up the list; paths just go unmarked.
-                    kinds = []
-                for (entry, _), kind in zip(paths, kinds):
-                    if kind:
-                        entry.update(kind)
-            return {"entries": entries, "pins": pins}
-        if method == "clipboard.pin":
-            entry = clipboard_entry(p.get("entry"))
-            text = entry.partition("\t")[2]
-            async with self.clipboard_pin_lock:
-                pins = clipboard_pins()
-                if any(pin["text"] == text for pin in pins) and not ambiguous_preview(text):
-                    return {"done": True}
-                if len(pins) >= MAX_PINS:
-                    raise BackendError("invalid", f"Up to {MAX_PINS} pins. Unpin one first.")
-                data = await run("cliphist", "decode", data=entry.encode())
-                if len(data) > 20 * 1024 * 1024:
-                    raise BackendError("invalid", "This entry is too large to pin.")
-                # Two images of one size share a preview line; what they hold tells them apart.
-                sha = hashlib.sha1(data).hexdigest()
-                if any(pin["sha"] == sha for pin in pins):
-                    return {"done": True}
-                extension = ".png" if data.startswith(b"\x89PNG\r\n\x1a\n") else ".jpg" if data.startswith(b"\xff\xd8\xff") else ".data"
-                identity = os.urandom(8).hex()
-                CLIPBOARD_PINS.mkdir(parents=True, exist_ok=True, mode=0o700)
-                path = CLIPBOARD_PINS / (identity + extension)
-                with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as stream:
-                    stream.write(data)
-                atomic_json(CLIPBOARD_PINS / "pins.json", [{"pin": identity, "text": text, "file": path.name, "sha": sha}] + pins)
-            return {"done": True}
-        if method == "clipboard.unpin":
-            async with self.clipboard_pin_lock:
-                pins = clipboard_pins()
-                pin = clipboard_pin(pins, p.get("pin"))
-                atomic_json(CLIPBOARD_PINS / "pins.json", [x for x in pins if x is not pin])
-                (CLIPBOARD_PINS / pin["file"]).unlink(missing_ok=True)
-            # Removing (not just unpinning) also takes the copies the pin hid from history.
-            if p.get("forget") is True:
-                for line in (await run("cliphist", "list")).decode(errors="replace").splitlines():
-                    if ENTRY_ID.fullmatch(line.partition("\t")[0]) and await self.same_as_pin(line, [pin]):
-                        await run("cliphist", "delete", data=line.encode())
-            return {"done": True}
-        if method == "clipboard.text":
-            # The full text for the preview (cliphist's list line is cut and flattened); "" for images and other data.
-            if "pin" in p:
-                data = pin_data(clipboard_pin(clipboard_pins(), p.get("pin")))
-            else:
-                entry = clipboard_entry(p.get("entry"))
-                data = await run("cliphist", "decode", data=entry.encode())
-            try:
-                text = data[:65536].decode()
-            except UnicodeDecodeError as error:
-                # Cut inside a character: keep what came before it; anything else isn't text.
-                text = data[:error.start].decode() if len(data) > 65536 and error.start > 65532 else ""
-            return {"text": text, "cut": len(data) > 65536 and text != ""}
-        if method in ("clipboard.copy", "clipboard.open") and "pin" in p:
-            data = pin_data(clipboard_pin(clipboard_pins(), p.get("pin")))
-            if method.endswith("copy"):
-                await run("wl-copy", data=data)
-                return {"done": True}
-            try:
-                text = data.decode().strip() if len(data) <= 65536 else ""
-            except UnicodeDecodeError:
-                text = ""
-            try:
-                target = await probe(clipboard_target, text, timeout=3)
-            except asyncio.TimeoutError:
-                raise BackendError("failed", "That location isn't responding.")
-            if not target:
-                raise BackendError("invalid", "This entry can't be opened.")
-            return target
-        if method in ("clipboard.copy", "clipboard.delete", "clipboard.open"):
-            entry = clipboard_entry(p.get("entry"))
-            data = await run("cliphist", "delete" if method.endswith("delete") else "decode", data=entry.encode())
-            if method.endswith("delete"):
-                # The preview is a full copy of the image; it goes with the entry.
-                identity = entry.partition("\t")[0]
-                self.clipboard_deleted.add(identity)
-                for extension in (".png", ".jpg"):
-                    (CACHE / "clipboard" / (identity + extension)).unlink(missing_ok=True)
-            if method.endswith("open"):
-                # Previews are cut and flattened, so the full entry decides what opens.
-                try:
-                    text = data.decode().strip() if len(data) <= 65536 else ""
-                except UnicodeDecodeError:
-                    text = ""
-                try:
-                    target = await probe(clipboard_target, text, timeout=3)
-                except asyncio.TimeoutError:
-                    raise BackendError("failed", "That location isn't responding.")
-                if not target:
-                    raise BackendError("invalid", "This entry can't be opened.")
-                return target
-            if method.endswith("copy"):
-                await run("wl-copy", data=data)
-            return {"done": True}
-        if method == "clipboard.clear":
-            await run("cliphist", "wipe")
-            self.clipboard_wipes += 1
-            shutil.rmtree(CACHE / "clipboard", ignore_errors=True)
-            return {"done": True}
         if method == "color.pick":
             value = (await run("hyprpicker", "--format", "hex", timeout=120, cancel_ok=True)).decode().strip()
             await run("wl-copy", data=value.encode())
@@ -2764,7 +2415,7 @@ async def main():
                 raise BackendError("invalid", "Expected a method string and params object.")
             result = await asyncio.wait_for(backend.dispatch(method, params), timeout=150)
             response = {"id": identity, "ok": True, "result": result}
-        except (BackendError, power.PowerError) as error:
+        except BackendError as error:
             response = {"id": identity, "ok": False, "error": {"code": error.code, "message": error.message}}
         except asyncio.TimeoutError:
             response = {"id": identity, "ok": False, "error": {"code": "timeout", "message": "The operation timed out."}}

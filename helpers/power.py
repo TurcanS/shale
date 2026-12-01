@@ -3,6 +3,7 @@ tuned-ppd over D-Bus, plus Lenovo's Max performance). Everything it reads under 
 test can hand it a fake tree; the D-Bus properties and the root units come in as arguments too."""
 from pathlib import Path
 
+from errors import RequestError
 import root_units
 
 SYS = Path("/sys")
@@ -17,11 +18,8 @@ MAX_UNIT = "shale-power-max.service"
 PROFILES = "net.hadess.PowerProfiles"
 
 
-class PowerError(Exception):
-    """A request that can't be met: code is "invalid", "unavailable" or "failed", message says why in plain words."""
-    def __init__(self, code, message):
-        self.code, self.message = code, message
-        super().__init__(message)
+# A request that can't be met: code "invalid", "unavailable" or "failed", and why in plain words.
+PowerError = RequestError
 
 
 def read(path):
