@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Run from either checkout, passing the QML files to check.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+lint=${QMLLINT:-/usr/lib/qt6/bin/qmllint}
+args=(-I "$root" -i "$root/core/qmldir" -i "$root/services/qmldir")
+
+# Qt's linter misses the types re-exported by Quickshell's empty Hyprland module.
+# Point it at the installed submodules' type descriptions for this run only.
+qtpaths=$(dirname "$lint")/qtpaths
+if [[ -x "$qtpaths" ]] && qml=$("$qtpaths" -query QT_INSTALL_QML) && [[ -d "$qml/Quickshell/Hyprland/_Ipc" ]]; then
+    imports=$(mktemp -d)
+    trap 'rm -rf "$imports"' EXIT
+    mkdir -p "$imports/Quickshell/Hyprland"
+    {
+        echo 'module Quickshell.Hyprland'
+        printf 'typeinfo %s\n' "$qml"/Quickshell/Hyprland/_*/*.qmltypes
+    } > "$imports/Quickshell/Hyprland/qmldir"
+    args+=(-I "$imports")
+fi
+# Singleton files and their qmldir entries must use the same path form.
+for file in "$@"; do
+    args+=("$(realpath "$file")")
+done
+"$lint" -W 0 "${args[@]}"

@@ -1,12 +1,9 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import QtQuick.Shapes
 import Quickshell
-import Quickshell.Bluetooth
-import Quickshell.Io
 import "../core"
-import "../core/paths.js" as Paths
 import "../core/controlItems.js" as ControlItems
 import "../services"
 import "../components" as C

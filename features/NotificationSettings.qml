@@ -1,10 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import "../core"
-import "../services"
 import "../components" as C
 
-// Settings → Notifications: history and focus sessions.
+// Settings → Notifications: history and Focus.
 ColumnLayout {
     spacing: 8
     C.Group {
