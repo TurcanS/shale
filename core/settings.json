@@ -67,6 +67,8 @@
   "wallpaperFit": {"default": "cover", "page": "Appearance", "check": "wallpaperFit", "message": "Choose how the wallpaper fits the screen."},
   "activityKeep": {"default": 0, "page": "Activity", "choices": [0, 30, 90, 365], "message": "Choose how long to keep activity."},
   "quietHours": {"default": [], "page": "Notifications", "check": "quietHours", "message": "Choose when quiet hours start and end."},
+  "scenes": {"default": [{"id": "work", "name": "Work", "leave": "hide", "used": 0, "settings": {"power": "balanced", "dnd": true}, "windows": null}, {"id": "game", "name": "Game", "leave": "hide", "used": 0, "settings": {"power": "performance", "dnd": true}, "windows": null}, {"id": "evening", "name": "Evening", "leave": "hide", "used": 0, "settings": {"power": "power-saver", "night": true}, "windows": null}], "private": true, "restoreKeeps": true, "check": "scenes", "message": "Incorrect Scenes."},
+  "scene": {"default": "", "private": true, "restoreKeeps": true, "check": "scene", "message": "Choose a saved Scene."},
   "airdropMode": {"default": "off", "page": "AirDrop", "choices": ["off", "background"], "message": "Choose Off or Background for AirDrop."},
   "airdropAsk": {"default": "ask", "page": "AirDrop", "choices": ["ask", "all"], "message": "Choose whether AirDrop asks first."},
   "airdropTimeout": {"default": 60, "page": "AirDrop", "choices": [30, 60, 120, 300], "message": "Choose how long AirDrop waits for an answer."},

@@ -7,3 +7,4 @@ singleton Updates 1.0 Updates.qml
 singleton Note 1.0 Note.qml
 singleton Weather 1.0 Weather.qml
 singleton AirDrop 1.0 AirDrop.qml
+singleton Scenes 1.0 Scenes.qml

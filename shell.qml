@@ -48,6 +48,8 @@ ShellRoot {
         Services.amplification = Qt.binding(() => ShellState.setting("amplification"));
         // App streams are bound while Control shows them: per-app levels on its main page and the mixer.
         Services.trackStreams = Qt.binding(() => ShellState.panel === "control" && (ShellState.detail === "" || ShellState.detail === "audio"));
+        // Scenes start with the shell: their shortcuts, and the current Scene opening again at login.
+        Scenes.checkSession();
     }
     Connections {
         target: Services

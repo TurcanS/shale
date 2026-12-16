@@ -29,7 +29,8 @@ FocusScope {
         const result = [];
         for (let i = 1; i <= 8; i++)
             result.push({id: i, name: "Page " + i, label: String(i)});
-        const extra = Services.workspaces.filter(w => (w.id > 8 || w.id < 0) && (occupied.has(w.id) || w.id === currentId))
+        // Scenes' hidden workspaces stay out: their windows come back with their Scene.
+        const extra = Services.workspaces.filter(w => (w.id > 8 || w.id < 0) && !Scenes.isHidden(w) && (occupied.has(w.id) || w.id === currentId))
             .sort((a, b) => (a.id < 0 ? 1000 - a.id : a.id) - (b.id < 0 ? 1000 - b.id : b.id));
         for (const w of extra)
             result.push({id: w.id, name: w.id > 0 ? "Page " + w.id : "Scratch", label: w.id > 0 ? String(w.id) : "S"});

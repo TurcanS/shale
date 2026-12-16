@@ -10,7 +10,7 @@ const items = [
     {id: "privacy", title: "Microphone, camera and screen sharing", icon: "mic", zone: "right", required: true, description: "While an app listens or watches"},
     {id: "media", title: "Now playing", icon: "music", zone: "right", description: "While something plays"},
     {id: "tray", title: "Tray icons", icon: "tray", zone: "right", description: "Apps in the system tray"},
-    {id: "focus", title: "Focus", icon: "focus", zone: "right", description: "During a focus session"},
+    {id: "focus", title: "Focus", icon: "focus", zone: "right", description: "During Focus"},
     {id: "timer", title: "Timers", icon: "timer", zone: "right", description: "While a timer runs"},
     {id: "stayAwake", title: "Stay awake", icon: "moon", zone: "right", description: "While the screen is kept on"},
     {id: "airdrop", title: "AirDrop", icon: "airdrop", zone: "right", description: "While visible, listening or sending"},

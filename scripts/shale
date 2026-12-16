@@ -110,6 +110,13 @@ case "$1" in
     exec quickshell ipc -p "$config" call focus timer "$amount" "$label"
     ;;
   color) exec quickshell ipc -p "$config" call shell action color ;;
+  scene)
+    # A Scene by its place in Settings → Scenes (1–9), its name, or none; without one, what is current.
+    case "${2:-}" in
+      '') exec quickshell ipc -p "$config" call scene status ;;
+      *) exec quickshell ipc -p "$config" call scene switchTo "$2" ;;
+    esac
+    ;;
   dnd)
     case "${2:-toggle}" in
       on|off|toggle) exec quickshell ipc -p "$config" call shell dnd "${2:-toggle}" ;;
@@ -160,6 +167,6 @@ case "$1" in
       *) echo 'Usage: shale open PANEL' >&2; exit 2 ;;
     esac
     ;;
-  help|-h|--help) echo 'Usage: shale {start|stop|restart|logs|close|lock|launcher|clipboard|control|notifications|overview|settings [PAGE]|capture|power|calendar|wallpaper|activity|system|airdrop [visible|background|off|send FILE...|accept|decline]|screenshot [region|output]|open PANEL|page PAGE|focus [MINUTES|toggle|pause|end]|timer DURATION [LABEL]|color|dnd [on|off]|stop-recording|status|--version}' ;;
-  *) echo 'Usage: shale {start|stop|restart|logs|close|lock|launcher|clipboard|control|notifications|overview|settings [PAGE]|capture|power|calendar|wallpaper|activity|system|airdrop [visible|background|off|send FILE...|accept|decline]|screenshot [region|output]|open PANEL|page PAGE|focus [MINUTES|toggle|pause|end]|timer DURATION [LABEL]|color|dnd [on|off]|stop-recording|status|--version}' >&2; exit 2 ;;
+  help|-h|--help) echo 'Usage: shale {start|stop|restart|logs|close|lock|launcher|clipboard|control|notifications|overview|settings [PAGE]|capture|power|calendar|wallpaper|activity|system|airdrop [visible|background|off|send FILE...|accept|decline]|screenshot [region|output]|open PANEL|page PAGE|focus [MINUTES|toggle|pause|end]|timer DURATION [LABEL]|color|dnd [on|off]|scene [NUMBER|NAME|none]|stop-recording|status|--version}' ;;
+  *) echo 'Usage: shale {start|stop|restart|logs|close|lock|launcher|clipboard|control|notifications|overview|settings [PAGE]|capture|power|calendar|wallpaper|activity|system|airdrop [visible|background|off|send FILE...|accept|decline]|screenshot [region|output]|open PANEL|page PAGE|focus [MINUTES|toggle|pause|end]|timer DURATION [LABEL]|color|dnd [on|off]|scene [NUMBER|NAME|none]|stop-recording|status|--version}' >&2; exit 2 ;;
 esac

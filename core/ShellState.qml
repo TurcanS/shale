@@ -66,14 +66,33 @@ QtObject {
     }
     property bool grayscale: false
     property bool grayscaleBusy: false
-    function toggleGrayscale() {
+    // Night light warms the screen; with Greyscale it shares one screen shader (Hyprland runs one at a time).
+    property bool nightLight: false
+    function setScreenTint(gray, night) {
         if (grayscaleBusy) return;
         grayscaleBusy = true;
-        Backend.request("display.grayscale.toggle", {}, (r, e) => {
+        Backend.request("display.shader.set", {grayscale: gray, night: night}, (r, e) => {
             grayscaleBusy = false;
             if (e) message(e.message, "error");
-            else grayscale = r.enabled;
+            else {
+                grayscale = r.grayscale;
+                nightLight = r.night;
+            }
         });
+    }
+    function refreshScreenTint() {
+        Backend.request("display.shader.get", {}, (r, e) => {
+            if (!e) {
+                grayscale = r.grayscale;
+                nightLight = r.night;
+            }
+        });
+    }
+    function toggleGrayscale() {
+        setScreenTint(!grayscale, nightLight);
+    }
+    function toggleNightLight() {
+        setScreenTint(grayscale, !nightLight);
     }
     property bool presentation: false
     property bool locked: false

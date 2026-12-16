@@ -15,7 +15,7 @@ const parts = [
     {id: "player", title: "Player", icon: "music", width: 300, source: "WidgetsPlayer.qml", bar: "media",
      description: "What is playing, with its cover and the play keys"},
     {id: "timers", title: "Timers", icon: "timer", width: 220, source: "WidgetsTimers.qml", bar: "timer",
-     description: "Running timers and the focus session; type timer 10m in Find to start one"}
+     description: "Running timers and Focus; type timer 10m in Find to start one"}
 ];
 const maximum = 6;
 // Ready-made sets. A set is chosen when the shown cards are exactly its cards; "Mine" is the set saved in

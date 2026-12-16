@@ -44,22 +44,27 @@ Item {
             runs.push(run);
         return runs.filter(points => points.length > 1);
     }
-    function line(runs) {
-        return runs.map(points => "M " + points.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L ")).join(" ");
+    // The stroke and fill share the same rounded coordinates. Only the fill closes at the baseline.
+    function paths(runs, fill) {
+        const lines = [], areas = [];
+        for (const points of runs) {
+            const line = "M " + points.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L ");
+            lines.push(line);
+            if (fill)
+                areas.push(line + " L " + points[points.length - 1][0].toFixed(1) + " " + height
+                           + " L " + points[0][0].toFixed(1) + " " + height + " Z");
+        }
+        return {line: lines.join(" "), area: areas.join(" ")};
     }
-    function area(runs) {
-        return runs.map(points => "M " + points.map(p => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L ")
-            + " L " + points[points.length - 1][0].toFixed(1) + " " + height + " L " + points[0][0].toFixed(1) + " " + height + " Z").join(" ");
-    }
-    readonly property var mainRuns: segments(values, revision)
-    readonly property var secondaryRuns: segments(secondary, revision)
+    readonly property var mainPaths: paths(segments(values, revision), filled)
+    readonly property string secondaryLine: paths(segments(secondary, revision), false).line
     Shape {
         anchors.fill: parent
         ShapePath {
             strokeWidth: 0
             strokeColor: "transparent"
             fillColor: root.filled ? Theme.tint(root.color, 0.16) : "transparent"
-            PathSvg { path: root.area(root.mainRuns) }
+            PathSvg { path: root.mainPaths.area }
         }
         ShapePath {
             strokeWidth: root.lineWidth
@@ -67,15 +72,15 @@ Item {
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
-            PathSvg { path: root.line(root.mainRuns) }
+            PathSvg { path: root.mainPaths.line }
         }
         ShapePath {
             strokeWidth: root.lineWidth
-            strokeColor: root.secondaryRuns.length ? root.secondaryColor : "transparent"
+            strokeColor: root.secondaryLine.length ? root.secondaryColor : "transparent"
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
-            PathSvg { path: root.line(root.secondaryRuns) }
+            PathSvg { path: root.secondaryLine }
         }
     }
 }

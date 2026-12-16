@@ -8,10 +8,12 @@ const tiles = [
     {id: "dnd", title: "Do not disturb", icon: "bell-off"},
     {id: "awake", title: "Stay awake", icon: "moon"},
     {id: "grayscale", title: "Greyscale", icon: "palette"},
+    {id: "night", title: "Night light", icon: "cloud-moon", description: "Warmer colours for the evening"},
     {id: "lid", title: "Lid closed", icon: "laptop", description: "On laptops"}
 ];
 const sections = [
-    {id: "focus", title: "Focus", icon: "focus", description: "Start a focus session"},
+    {id: "scenes", title: "Scene", icon: "window", description: "Switch between saved ways of working"},
+    {id: "focus", title: "Focus", icon: "focus", description: "Start Focus"},
     {id: "levels", title: "Volume and brightness", icon: "volume"},
     {id: "media", title: "Now playing", icon: "music"}
 ];

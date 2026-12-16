@@ -21,5 +21,10 @@
     {"action": "airdrop toggle", "title": "AirDrop visible for 10 minutes", "keys": ""},
     {"action": "airdrop accept", "title": "Accept an AirDrop", "keys": ""},
     {"action": "airdrop decline", "title": "Decline an AirDrop", "keys": ""},
+    {"action": "scene 1", "title": "Scene 1", "keys": "SUPER + ALT + 1"},
+    {"action": "scene 2", "title": "Scene 2", "keys": "SUPER + ALT + 2"},
+    {"action": "scene 3", "title": "Scene 3", "keys": "SUPER + ALT + 3"},
+    {"action": "scene 4", "title": "Scene 4", "keys": "SUPER + ALT + 4"},
+    {"action": "scene none", "title": "Scene: None", "keys": "SUPER + ALT + 0"},
     {"action": "close", "title": "Close panel", "keys": ""}
 ]

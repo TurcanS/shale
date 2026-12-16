@@ -47,7 +47,8 @@ FocusScope {
         {name: "Desktop", group: "Look", icon: "widgets", aliases: ["widgets"], description: "Widgets on the desktop: which cards, their order and their corner."},
         {name: "Shortcuts", group: "System", icon: "keyboard", description: "Keyboard shortcuts and what they open."},
         {name: "General", group: "System", icon: "settings", description: "Time, units, search, the terminal and updates."},
-        {name: "Notifications", group: "System", icon: "bell", description: "History, quiet hours and focus sessions."},
+        {name: "Notifications", group: "System", icon: "bell", description: "History, quiet hours and Focus."},
+        {name: "Scenes", group: "System", icon: "window", aliases: ["scene"], description: "Saved ways of working: their windows, settings and shortcuts."},
         {name: "Sound", group: "System", icon: "volume", aliases: ["audio"], description: "Volume limits and the player."},
         {name: "Power", group: "System", icon: "power", aliases: ["battery", "lid", "charging"], description: "Power modes, the lid, refresh rate and charging."},
         {name: "Capture", group: "Apps", icon: "camera", description: "Screenshots and recordings, and where they go."},
@@ -555,6 +556,13 @@ FocusScope {
                         // Notifications: history and focus sessions.
                         NotificationSettings {
                             objectName: "Notifications"
+                            visible: root.category === objectName
+                            Layout.fillWidth: true
+                        }
+
+                        // Scenes: each one's windows and settings, how it leaves, and its shortcut.
+                        ScenesSettings {
+                            objectName: "Scenes"
                             visible: root.category === objectName
                             Layout.fillWidth: true
                         }

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import "../core"
 import "../services"
@@ -30,9 +31,12 @@ Item {
     // False when cava is not installed, so callers can hide related controls.
     readonly property bool available: NowPlaying.available
     readonly property var levels: {
+        // Inactive meters must not subscribe to every frame from another visualizer.
+        if (!active)
+            return [];
         const source = NowPlaying.levels;
-        if (!active || !source.length || bars === source.length)
-            return active ? source : [];
+        if (!source.length || bars === source.length)
+            return source;
         const result = [];
         for (let i = 0; i < bars; i++) {
             const from = Math.floor(i * source.length / bars), to = Math.max(from + 1, Math.floor((i + 1) * source.length / bars));
@@ -63,7 +67,8 @@ Item {
         anchors.fill: parent
         spacing: root.spacing
         Repeater {
-            model: root.bars
+            // The mixer reads levels from an invisible meter and draws its own indicator.
+            model: root.visible ? root.bars : 0
             Rectangle {
                 required property int index
                 readonly property real level: Math.pow(Math.min(1, (root.levels[index] || 0) / 1000), root.curve)

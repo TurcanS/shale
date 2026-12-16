@@ -10,6 +10,7 @@ import re
 import bluetooth_keep
 import equalizer
 import power
+import scenes
 import shortcuts
 import wallpaper
 import weather
@@ -25,8 +26,8 @@ BAR_ITEMS = ("workspaces", "windowTitle", "clock", "media", "tray", "recording",
              "launcher", "wallpapers", "lock")
 # Never hidden: what is recording or listening stays visible, and Control leads back to Settings.
 BAR_REQUIRED = ("recording", "privacy", "control")
-CONTROL_TILES = ("wifi", "bluetooth", "airdrop", "dnd", "awake", "grayscale", "lid")
-CONTROL_SECTIONS = ("focus", "levels", "media")
+CONTROL_TILES = ("wifi", "bluetooth", "airdrop", "dnd", "awake", "grayscale", "night", "lid")
+CONTROL_SECTIONS = ("scenes", "focus", "levels", "media")
 CONTROL_FOOTER = ("capture", "settings", "lock", "session")
 # Desktop widget cards, as core/parts.js names them.
 WIDGET_CARDS = ("clock", "sky", "note", "system", "player", "timers")
@@ -197,6 +198,8 @@ CHECKS = {
     "weatherLocation": validated(weather.validate_location),
     "eqBands": validated(equalizer.validate),
     "shortcuts": validated(shortcuts.check),
+    "scenes": validated(scenes.check),
+    "scene": scenes.check_current,
 }
 
 

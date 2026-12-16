@@ -25,7 +25,7 @@ ColumnLayout {
         C.ChoiceRow {
             settingKey: "focusMinutes"
             label: "Focus length"
-            description: "Notifications wait until a focus session ends"
+            description: "Notifications wait until Focus ends"
             model: [25, 50, 90].map(minutes => ({key: minutes, text: minutes + " min"}))
             current: ShellState.setting("focusMinutes")
             onActivated: key => ShellState.setSetting("focusMinutes", key)

@@ -68,6 +68,7 @@ FocusScope {
                 dnd: {text: "Do not disturb", glyph: "bell-off", on: ShellState.setting("dnd"), subtitle: "Popups hidden", busy: false},
                 awake: {text: "Stay awake", glyph: "moon", on: ShellState.presentation, subtitle: "Screen stays on", busy: false},
                 grayscale: {text: "Greyscale", glyph: "palette", on: ShellState.grayscale, subtitle: "Colours off", busy: ShellState.grayscaleBusy},
+                night: {text: "Night light", glyph: "cloud-moon", on: ShellState.nightLight, subtitle: "Warmer colours", busy: ShellState.grayscaleBusy},
                 lid: {text: "Lid closed", glyph: "laptop", on: ShellState.lidAwake, subtitle: "Stays awake", busy: ShellState.lidBusy}
             })[id];
         return {text: toggle.text, glyph: toggle.glyph, selected: toggle.on, subtitle: toggle.on ? toggle.subtitle : "Off", hint: "",
@@ -86,6 +87,8 @@ FocusScope {
             ShellState.presentation = !ShellState.presentation;
         else if (id === "grayscale")
             ShellState.toggleGrayscale();
+        else if (id === "night")
+            ShellState.toggleNightLight();
         else if (id === "lid")
             ShellState.toggleLidAwake();
     }
@@ -373,7 +376,7 @@ FocusScope {
     Component.onCompleted: {
         refresh();
         ShellState.run("display.lid.get", {}, r => ShellState.lidAwake = r.enabled);
-        ShellState.run("display.grayscale.get", {}, r => ShellState.grayscale = r.enabled);
+        ShellState.refreshScreenTint();
         if (ShellState.detail !== "wifi")
             Network.refresh();
         ShellState.run("brightness.get", {}, r => ShellState.brightness = r.available ? r.value : -1);
@@ -801,6 +804,10 @@ FocusScope {
                                 }
                             }
                         }
+                        ControlScene {
+                            visible: root.arrangement.sections.scenes
+                            Layout.fillWidth: true
+                        }
                         // A focus session: popups held, a ring in the bar, then one digest of what came in.
                         C.Card {
                             visible: root.arrangement.sections.focus
@@ -862,7 +869,7 @@ FocusScope {
                                     fill: false
                                     trackColor: Theme.well
                                     segmentHeight: 32
-                                    model: [{key: 0, text: "Off", hint: "No focus session"}, {key: 25, text: "25", hint: "Focus for 25 minutes"},
+                                    model: [{key: 0, text: "Off", hint: "Focus off"}, {key: 25, text: "25", hint: "Focus for 25 minutes"},
                                             {key: 50, text: "50", hint: "Focus for 50 minutes"}, {key: 90, text: "90", hint: "Focus for 90 minutes"}]
                                     current: Focus.active ? Focus.lastMinutes : 0
                                     onActivated: key => key === 0 ? Focus.end(true) : Focus.start(key)

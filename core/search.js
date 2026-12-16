@@ -55,7 +55,7 @@ function descriptionScore(field, term, split) {
 // The program a desktop entry runs, e.g. "code-oss" for ["/usr/bin/code-oss", "%F"], or the app id
 // for Flatpak's exported entries ("/usr/bin/flatpak run --branch=stable com.spotify.Client").
 function commandName(command) {
-    const parts = (command || []).filter(part => part && !/^[A-Za-z_][A-Za-z0-9_]*=/.test(part) && part !== "env");
+    const parts = (command || []).filter(part => part && !/^[A-Za-z_][A-Za-z0-9_]*=/.test(part) && !/^(?:.*\/)?env$/.test(part));
     const program = parts.length ? parts[0].split("/").pop() : "";
     if (program === "flatpak" && parts[1] === "run")
         return parts.slice(2).find(part => !part.startsWith("-")) || "";
@@ -82,10 +82,15 @@ function scoreApp(app, term) {
         return 1;
     const split = app.split || {};
     const name = fieldScore(app.name, term, true, true, split.name);
+    // An exact name or prefix already beats the maximum identity score (1500).
+    if (name >= 800)
+        return name * 2;
     const identity = Math.max(fieldScore(app.id, term, false, true, split.id), fieldScore(app.startupClass, term, false, true, split.startupClass),
                               fieldScore(app.command, term, false, true, split.command));
     // Keywords are whole words ("xls", "qemu"); matching inside them ("readsheet") is noise.
-    const keywords = Math.max(0, ...app.keywords.map((keyword, i) => fieldScore(keyword, term, false, false, app.keywordSplit && app.keywordSplit[i])));
+    let keywords = 0;
+    for (let i = 0; i < app.keywords.length; i++)
+        keywords = Math.max(keywords, fieldScore(app.keywords[i], term, false, false, app.keywordSplit && app.keywordSplit[i]));
     const described = Math.max(descriptionScore(app.genericName, term, split.genericName), descriptionScore(app.comment, term, split.comment));
     return Math.max(name * 2, identity * 1.5, keywords * 1.2, described * 0.6);
 }
@@ -259,20 +264,27 @@ function scoreWindow(title, appId, term) {
 function findGroups(apps, windows, actions, opts) {
     const term = opts.term || "", filter = opts.filter || "all", pinned = opts.pinned || [], usage = opts.usage || {};
     const folded = fold(term).trim();
-    const boost = item => item.kind === "window" ? 400 : item.kind !== "app" ? 0
-        : (pinned.indexOf(item.key) >= 0 ? (term ? 100 : 100000) : 0) + usageBoost(usage[item.key]);
-    const order = (a, b) => b.rank + boost(b) - a.rank - boost(a) || a.name.localeCompare(b.name);
     const wants = kind => filter === "all" || filter === kind;
-    const ranked = wants("app") ? apps.map(app => ({
-        kind: "app", name: app.entry.name, subtitle: app.entry.genericName || app.entry.comment || app.entry.id,
-        glyph: app.entry.icon, entry: app.entry, key: app.entry.id, rank: scoreApp(app.text, folded)
-    })).filter(item => item.rank > 0).sort(order) : [];
+    const ranked = [];
+    if (wants("app")) {
+        for (const {entry, text} of apps) {
+            const score = scoreApp(text, folded);
+            if (!score)
+                continue;
+            // Read desktop properties only for matches and compute preferences once per row, outside sort.
+            const key = entry.id;
+            const bonus = pinned.indexOf(key) >= 0 ? (term ? 100 : 100000) : 0;
+            ranked.push({kind: "app", name: entry.name, subtitle: entry.genericName || entry.comment || key,
+                         glyph: entry.icon, entry: entry, key: key, rank: score + (bonus + usageBoost(usage[key]))});
+        }
+        ranked.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name));
+    }
     windows = wants("window") ? windows : [];
     actions = wants("action") ? actions : [];
     if (!folded && filter === "all")
         return [["Suggested", ranked.slice(0, 3)], ["Open windows", windows.slice(0, 1)], ["Actions", actions.slice(0, 1)], ["All apps", ranked.slice(3)]];
     const groups = [["Apps", term ? ranked.slice(0, 100) : ranked], ["Open windows", windows], ["Actions", actions]];
-    const best = rows => rows.length ? rows[0].rank + boost(rows[0]) : -1;
+    const best = rows => rows.length ? rows[0].rank + (rows[0].kind === "window" ? 400 : 0) : -1;
     if (folded)
         groups.sort((a, b) => best(b[1]) - best(a[1]));
     return groups;

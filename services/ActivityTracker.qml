@@ -8,14 +8,18 @@ QtObject {
     readonly property int idleTimeout: 120
     // Opt-in: nothing is sampled until Activity is turned on.
     readonly property bool enabled: ShellState.setting("activityTracking") === "on"
-    onEnabledChanged: snapshot(true)
-    property var lastSnapshot: ({})
+    onEnabledChanged: {
+        if (enabled)
+            snapshot(true);
+        else
+            lastSent = "";
+    }
     // What was last sent, so a title change (which also changes the window list) records nothing new.
     property string lastSent: ""
     // The shell's own inhibitor (lid awake, presentation) says nothing about whether you are watching.
     readonly property bool ownInhibitor: ShellState.lidAwake || (ShellState.presentation && !ShellState.locked)
     readonly property bool inhibited: idle.isIdle && !respecting.isIdle && !ownInhibitor
-    readonly property bool fullscreenMedia: S.Services.fullscreen && S.Services.players.some(player => player.isPlaying)
+    readonly property bool fullscreenMedia: enabled && S.Services.fullscreen && S.Services.players.some(player => player.isPlaying)
     // `always` sends even an unchanged snapshot: the heartbeat extends the time, and a restarted helper needs one.
     function snapshot(always) {
         if (!Backend.ready || !enabled) return;
@@ -39,8 +43,7 @@ QtObject {
         const key = JSON.stringify(next);
         if (!always && key === lastSent) return;
         lastSent = key;
-        lastSnapshot = next;
-        Backend.request("activity.update", lastSnapshot, () => {});
+        Backend.request("activity.update", next, () => {});
     }
     // Raw input idleness: no input for two minutes, whatever is playing.
     property IdleMonitor idle: IdleMonitor {
@@ -61,7 +64,7 @@ QtObject {
         interval: 1000
         onTriggered: root.snapshot()
     }
-    onFullscreenMediaChanged: debounce.restart()
+    onFullscreenMediaChanged: if (enabled) debounce.restart()
     property Timer debounce: Timer {
         interval: 80
         onTriggered: root.snapshot()
@@ -73,6 +76,7 @@ QtObject {
         onTriggered: root.snapshot(true)
     }
     property Connections windows: Connections {
+        enabled: root.enabled
         target: S.Services
         function onWindowsChanged() { root.debounce.restart(); }
         function onActiveWindowChanged() { root.debounce.restart(); }

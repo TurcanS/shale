@@ -47,6 +47,17 @@ Big panels are split into files named after the panel: `ControlCenter.qml` holds
 its home view; `ControlWifi.qml`, `ControlBluetooth.qml`, `ControlSound.qml` and `ControlPower.qml` are its detail views and get the
 page as `control`; `ControlStrip.qml`, `ControlModuleHeader.qml` and the other `Control*.qml` files are its parts.
 
+## Frequent updates
+
+- Find (`features/Launcher.qml`) prepares desktop entries when they change. On each keystroke, `core/search.js`
+  builds rows only for matches and adds pin and usage bonuses once before sorting. Equal ranks sort by name.
+- `components/Spectrum.qml` reads live levels only while active. The mixer uses an active, invisible meter
+  for its peak reading, so visibility controls the bars alone.
+- `components/Sparkline.qml` shares coordinates between the stroke and fill. When appending samples in place,
+  increment `revision` even for the first samples in an empty series.
+- `services/ActivityTracker.qml` listens for window changes only while tracking is on. Turning it off also
+  clears the last snapshot used for comparison.
+
 ## The helper
 
 `core/Backend.qml` starts `python3 helpers/backend.py` and talks to it in JSON lines:

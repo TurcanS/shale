@@ -42,6 +42,7 @@ import units
 import shortcuts
 import update
 import power
+import scenes
 import settings_schema
 from errors import RequestError
 from settings_schema import DEFAULTS, PRIVATE_KEYS, RESTORE_KEEPS, TERMINALS
@@ -708,6 +709,10 @@ class Backend:
         self.lock_hint_lock = asyncio.Lock()
         self.shortcut_lock = asyncio.Lock()
         self.display_lock = asyncio.Lock()
+        # One Scene switch at a time; launched windows that open somewhere else are put on their Page for a while after.
+        self.scene_lock = asyncio.Lock()
+        self.scene_placing = None
+        self.shader_lock = asyncio.Lock()
         # Outputs changed in Settings → Displays and not yet kept: {name: {"previous": rule, "task": revert task}}.
         self.display_pending = {}
         self.clipboard = Clipboard(STATE / "clipboard-pins", CACHE / "clipboard", run, probe)
@@ -893,6 +898,164 @@ class Backend:
             return (await run("hyprctl", "eval", code)).decode().strip() == "ok"
         except BackendError:
             return False
+
+    # Scenes: the shell keeps them and applies their settings; the helper reads and moves their windows. What lives
+    # only as long as this Hyprland session (which Scenes have hidden windows, and the Page each one came from) is kept
+    # in the runtime folder, marked with the session it belongs to.
+    SCENE_STATE = RUNTIME / "scenes.json"
+
+    def scene_state(self):
+        instance = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+        try:
+            state = json.loads(self.SCENE_STATE.read_text())
+        except (OSError, ValueError):
+            state = {}
+        if not isinstance(state, dict) or state.get("instance") != instance:
+            return {"instance": instance, "hidden": [], "origins": {}, "fresh": True}
+        hidden = [h for h in state.get("hidden", []) if isinstance(h, str)]
+        origins = {a: w for a, w in (state.get("origins") or {}).items() if isinstance(a, str) and type(w) is int}
+        return {"instance": instance, "hidden": hidden, "origins": origins, "fresh": False}
+
+    async def scene_session(self):
+        """{fresh}: true once per Hyprland session, so the shell reopens the current Scene at login and not again
+        when only the shell restarts."""
+        state = self.scene_state()
+        if state["fresh"]:
+            atomic_json(self.SCENE_STATE, {"instance": state["instance"], "hidden": [], "origins": {}})
+        return {"fresh": state["fresh"]}
+
+    async def scene_capture(self):
+        clients = await hypr_json("clients", "-j")
+        monitors = await hypr_json("monitors", "-j")
+        windows, missing = await asyncio.to_thread(scenes.capture, clients, monitors, scenes.application_dirs())
+        return {"windows": windows, "missing": missing}
+
+    async def scene_switch(self, p):
+        leaving, entering, leave = p.get("from", ""), p.get("to", ""), p.get("leave")
+        if not all(scenes.check_current(v) for v in (leaving, entering)) or leave not in (*scenes.LEAVES, "keep"):
+            raise BackendError("invalid", "Choose a Scene.")
+        layout = p.get("windows")
+        try:
+            for window in layout or []:
+                scenes.check_window(window)
+        except ValueError as error:
+            raise BackendError("invalid", str(error)) from None
+        async with self.scene_lock:
+            state = self.scene_state()
+            clients = [c for c in await hypr_json("clients", "-j") if c.get("mapped", True)]
+            monitors = await hypr_json("monitors", "-j")
+            # How the Scene being left looked, so Undo can reopen what this switch closes.
+            snapshot = [] if leave == "keep" else (await asyncio.to_thread(
+                scenes.capture, clients, monitors, scenes.application_dirs()))[0]
+            key = entering or scenes.NONE
+            steps = scenes.plan(clients, leaving, leave, entering, layout if isinstance(layout, list) else [],
+                                key in state["hidden"], state["origins"])
+            hidden = scenes.hidden_workspace(leaving)
+            code = [scenes.launch_lua(step[1], monitors) if step[0] == "launch" else scenes.window_lua(step, hidden)
+                    for step in steps]
+            # Show where the Scene is: the lowest Page it puts a window on, or the window Find picked.
+            pages = [step[2] for step in steps if step[0] in ("show", "move")] + [step[1]["workspace"] for step in steps if step[0] == "launch"]
+            if isinstance(p.get("focus"), str) and re.fullmatch(r"0x[0-9a-f]+", p["focus"]):
+                code.append(f"pcall(hl.dispatch, hl.dsp.focus({{ window = {scenes.lua_string('address:' + p['focus'])} }}))")
+            elif pages:
+                code.append(f"pcall(hl.dispatch, hl.dsp.focus({{ workspace = {int(min(pages))} }}))")
+            if code and not await self.hypr_eval(" ".join(code)):
+                raise BackendError("failed", "Hyprland didn't take the switch.")
+            origins = {a: w for a, w in state["origins"].items() if any(c["address"] == a for c in clients)}
+            for kind, address, page in steps:
+                if kind == "hide":
+                    origins[address] = page
+                elif kind in ("show", "close"):
+                    origins.pop(address, None)
+            hidden_scenes = [h for h in state["hidden"] if h != key]
+            leaving_key = leaving or scenes.NONE
+            if any(step[0] == "hide" for step in steps) and leaving_key not in hidden_scenes:
+                hidden_scenes.append(leaving_key)
+            elif leave == "close":
+                hidden_scenes = [h for h in hidden_scenes if h != leaving_key]
+            atomic_json(self.SCENE_STATE, {"instance": state["instance"], "hidden": hidden_scenes, "origins": origins})
+        launched = [step[1] for step in steps if step[0] == "launch"]
+        if launched:
+            if self.scene_placing and not self.scene_placing.done():
+                self.scene_placing.cancel()
+            known = {c["address"] for c in clients}
+            self.scene_placing = asyncio.create_task(self.place_launched(launched, known))
+        closing = {step[1] for step in steps if step[0] == "close"}
+        still = []
+        # Apps get a few seconds to close; one asking about unsaved work stays open, and the shell says so.
+        for _ in range(10 if closing else 0):
+            await asyncio.sleep(0.4)
+            open_now = {c["address"]: c for c in await hypr_json("clients", "-j")}
+            still = sorted({open_now[a].get("class") or "An app" for a in closing if a in open_now})
+            if not still:
+                break
+        return {"snapshot": snapshot, "stillOpen": still, "launched": len(launched),
+                "hidden": sum(1 for step in steps if step[0] == "hide")}
+
+    async def scene_release(self, scene):
+        """Brings a removed Scene's hidden windows back to the Pages they came from."""
+        if not scenes.check_current(scene) or not scene:
+            raise BackendError("invalid", "Choose a Scene.")
+        async with self.scene_lock:
+            state = self.scene_state()
+            target = scenes.hidden_workspace(scene)
+            steps = [("show", c["address"], state["origins"].get(c["address"]) or 1)
+                     for c in await hypr_json("clients", "-j") if (c.get("workspace") or {}).get("name") == target]
+            if steps:
+                await self.hypr_eval(" ".join(scenes.window_lua(step, "") for step in steps))
+            atomic_json(self.SCENE_STATE, {"instance": state["instance"], "hidden": [h for h in state["hidden"] if h != scene],
+                                           "origins": {a: w for a, w in state["origins"].items() if all(a != s[1] for s in steps)}})
+        return {"shown": len(steps)}
+
+    async def place_launched(self, launched, known, every=0.5, rounds=40):
+        """An app that was already running opens its new window itself, without the rules it was launched with: put
+        each such window on its Page when it appears."""
+        waiting = list(launched)
+        try:
+            for _ in range(rounds):
+                await asyncio.sleep(every)
+                for client in await hypr_json("clients", "-j"):
+                    if client["address"] in known:
+                        continue
+                    known.add(client["address"])
+                    window = next((w for w in waiting if w["class"].lower() == (client.get("class") or "").lower()), None)
+                    if not window:
+                        continue
+                    waiting.remove(window)
+                    if (client.get("workspace") or {}).get("id") != window["workspace"]:
+                        await self.hypr_eval(scenes.window_lua(("move", client["address"], window["workspace"]), ""))
+                if not waiting:
+                    return
+        except (BackendError, ValueError, KeyError):
+            return
+
+    # The screen shader: Greyscale, Night light, both (one shader, as Hyprland runs one at a time), or the user's own.
+    SHADERS = {(True, False): "grayscale.frag", (False, True): "night.frag", (True, True): "grayscale-night.frag"}
+
+    async def screen_shader(self, wanted=None):
+        assets = Path(__file__).resolve().parents[1] / "assets"
+        ours = {str(assets / name): key for key, name in self.SHADERS.items()}
+        current = (await hypr_json("getoption", "decoration:screen_shader", "-j"))["str"]
+        state = ours.get(current, (False, False))
+        if wanted is not None and wanted != state:
+            saved = RUNTIME / "grayscale.json"
+            if state == (False, False):
+                atomic_json(saved, {"previous": "" if current == "[[EMPTY]]" else current})
+            if wanted == (False, False):
+                try:
+                    target = json.loads(saved.read_text()).get("previous", "")
+                except (FileNotFoundError, ValueError):
+                    target = ""
+            else:
+                target = str(assets / self.SHADERS[wanted])
+            # Lua byte escapes preserve paths without allowing Lua code injection.
+            literal = '"' + ''.join(f'\\{byte:03d}' for byte in target.encode()) + '"'
+            result = (await run("hyprctl", "eval", 'hl.config({decoration = {screen_shader = ' + literal + '}})')).decode().strip()
+            if result != "ok":
+                raise BackendError("failed", "Could not change the screen shader.")
+            actual = (await hypr_json("getoption", "decoration:screen_shader", "-j"))["str"]
+            state = ours.get(actual, (False, False))
+        return {"grayscale": state[0], "night": state[1]}
 
     async def live_binds(self):
         try:
@@ -1947,29 +2110,25 @@ class Backend:
                     os.set_inheritable(fd, False)
                     self.lid_fd = fd
                 return {"enabled": self.lid_fd is not None}
-        if method in ("display.grayscale.get", "display.grayscale.toggle"):
-            shader = str(Path(__file__).resolve().parents[1] / "assets/grayscale.frag")
-            current = (await hypr_json("getoption", "decoration:screen_shader", "-j"))["str"]
-            enabled = current == shader
-            if method.endswith(".toggle"):
-                saved = RUNTIME / "grayscale.json"
-                if enabled:
-                    try:
-                        previous = json.loads(saved.read_text()).get("previous", "")
-                    except (FileNotFoundError, ValueError):
-                        previous = ""
-                    target = previous
-                else:
-                    atomic_json(saved, {"previous": "" if current == "[[EMPTY]]" else current})
-                    target = shader
-                # Lua byte escapes preserve paths without allowing Lua code injection.
-                literal = '"' + ''.join(f'\\{byte:03d}' for byte in target.encode()) + '"'
-                result = (await run("hyprctl", "eval", 'hl.config({decoration = {screen_shader = ' + literal + '}})')).decode().strip()
-                if result != "ok":
-                    raise BackendError("failed", "Could not change the screen shader.")
-                actual = (await hypr_json("getoption", "decoration:screen_shader", "-j"))["str"]
-                enabled = actual == shader
-            return {"enabled": enabled}
+        if method in ("display.grayscale.get", "display.grayscale.toggle", "display.shader.get", "display.shader.set"):
+            async with self.shader_lock:
+                state = await self.screen_shader()
+                if method == "display.grayscale.toggle":
+                    state = await self.screen_shader((not state["grayscale"], state["night"]))
+                elif method == "display.shader.set":
+                    wanted = (p.get("grayscale", state["grayscale"]), p.get("night", state["night"]))
+                    if not all(type(v) is bool for v in wanted):
+                        raise BackendError("invalid", "Choose on or off.")
+                    state = await self.screen_shader(wanted)
+            return {"enabled": state["grayscale"]} if method.startswith("display.grayscale.") else state
+        if method == "scene.session":
+            return await self.scene_session()
+        if method == "scene.capture":
+            return await self.scene_capture()
+        if method == "scene.switch":
+            return await self.scene_switch(p)
+        if method == "scene.release":
+            return await self.scene_release(p.get("scene", ""))
         if method.startswith("display.") and method[8:] in ("list", "set", "keep", "revert", "reset"):
             async with self.display_lock:
                 return await self.displays(method[8:], p)
