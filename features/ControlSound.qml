@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import "../core"
@@ -6,6 +7,7 @@ import "../components" as C
 
 // Control → Sound: the devices in use, the mixer's channel strips, then the equalizer.
 ColumnLayout {
+    id: root
     // The Control page this view belongs to: its state, requests and helpers.
     required property var control
     visible: ShellState.detail === "audio"
@@ -41,49 +43,49 @@ ColumnLayout {
                         elide: Text.ElideNone
                     }
                     C.Chip {
-                        text: "Out · " + (Services.output ? control.outputName(Services.output) : "none")
+                        text: "Out · " + (Services.output ? root.control.outputName(Services.output) : "none")
                         hint: "Choose the output"
                         rest: Theme.well
                         implicitHeight: 24
-                        selected: control.deviceChooser === "out"
+                        selected: root.control.deviceChooser === "out"
                         Layout.maximumWidth: 180
-                        onClicked: control.deviceChooser = control.deviceChooser === "out" ? "" : "out"
+                        onClicked: root.control.deviceChooser = root.control.deviceChooser === "out" ? "" : "out"
                     }
                     C.Chip {
                         visible: Services.audioInputs.length > 0
-                        text: "In · " + (Services.input ? control.outputName(Services.input) : "none")
+                        text: "In · " + (Services.input ? root.control.outputName(Services.input) : "none")
                         hint: "Choose the microphone"
                         rest: Theme.well
                         implicitHeight: 24
-                        selected: control.deviceChooser === "in"
+                        selected: root.control.deviceChooser === "in"
                         Layout.maximumWidth: 160
-                        onClicked: control.deviceChooser = control.deviceChooser === "in" ? "" : "in"
+                        onClicked: root.control.deviceChooser = root.control.deviceChooser === "in" ? "" : "in"
                     }
                     Item {
                         Layout.fillWidth: true
                     }
                 }
                 Flow {
-                    visible: control.deviceChooser !== ""
+                    visible: root.control.deviceChooser !== ""
                     Layout.fillWidth: true
                     spacing: 6
                     Repeater {
-                        model: control.deviceChooser === "out" ? Services.audioOutputs : control.deviceChooser === "in" ? Services.audioInputs : []
+                        model: root.control.deviceChooser === "out" ? Services.audioOutputs : root.control.deviceChooser === "in" ? Services.audioInputs : []
                         C.Chip {
                             required property var modelData
                             text: modelData.description || modelData.name
-                            glyph: control.deviceChooser === "in" ? "mic" : control.outputGlyph(text)
+                            glyph: root.control.deviceChooser === "in" ? "mic" : root.control.outputGlyph(text)
                             rest: Theme.key
-                            selected: modelData === (control.deviceChooser === "in" ? Services.input : Services.output)
+                            selected: modelData === (root.control.deviceChooser === "in" ? Services.input : Services.output)
                             Accessible.role: Accessible.RadioButton
                             Accessible.checkable: true
                             Accessible.checked: selected
                             onClicked: {
-                                if (control.deviceChooser === "in")
+                                if (root.control.deviceChooser === "in")
                                     Services.setInput(modelData);
                                 else
                                     Services.setOutput(modelData);
-                                control.deviceChooser = "";
+                                root.control.deviceChooser = "";
                             }
                         }
                     }
@@ -111,15 +113,15 @@ ColumnLayout {
                             title: "Master"
                             tag: Theme.accent
                             fillColor: Theme.accent
-                            value: control.level(Services.output)
+                            value: root.control.level(Services.output)
                             maximum: ShellState.setting("amplification") ? 1.5 : 1
                             muted: Services.muted
-                            meter: control.outputMeter.level
-                            pan: control.balance(Services.output)
+                            meter: root.control.outputMeter.level
+                            pan: root.control.balance(Services.output)
                             pannable: !!Services.output && !!Services.output.audio && (Services.output.audio.volumes || []).length === 2
-                            onMoved: value => control.setLevel(Services.output, value, v => Services.setVolume(v))
+                            onMoved: value => root.control.setLevel(Services.output, value, v => Services.setVolume(v))
                             onMuteClicked: Services.toggleMute()
-                            onPanMoved: pan => control.setBalance(Services.output, pan)
+                            onPanMoved: pan => root.control.setBalance(Services.output, pan)
                         }
                         Repeater {
                             model: Services.audioStreams
@@ -128,21 +130,21 @@ ColumnLayout {
                                 readonly property bool shut: !!modelData.audio && modelData.audio.muted
                                 height: strips.height
                                 width: strips.lane
-                                title: control.streamName(modelData)
+                                title: root.control.streamName(modelData)
                                 tag: Theme.mix(Theme.moduleAlt, Theme.text, 0.25)
-                                value: control.level(modelData)
+                                value: root.control.level(modelData)
                                 muted: shut
-                                silent: shut || (!!control.soloTarget && control.soloTarget !== modelData)
+                                silent: shut || (!!root.control.soloTarget && root.control.soloTarget !== modelData)
                                 soloable: true
-                                soloed: control.soloTarget === modelData
-                                meter: control.outputMeter.level * Math.min(1, control.level(modelData))
-                                pan: control.balance(modelData)
+                                soloed: root.control.soloTarget === modelData
+                                meter: root.control.outputMeter.level * Math.min(1, root.control.level(modelData))
+                                pan: root.control.balance(modelData)
                                 pannable: !!modelData.audio && (modelData.audio.volumes || []).length === 2
                                 enabled: !!modelData.audio
-                                onMoved: value => control.setLevel(modelData, value, v => Services.setStreamVolume(modelData, v))
+                                onMoved: value => root.control.setLevel(modelData, value, v => Services.setStreamVolume(modelData, v))
                                 onMuteClicked: if (modelData.audio) modelData.audio.muted = !modelData.audio.muted
-                                onSoloClicked: control.toggleSolo(modelData)
-                                onPanMoved: pan => control.setBalance(modelData, pan)
+                                onSoloClicked: root.control.toggleSolo(modelData)
+                                onPanMoved: pan => root.control.setBalance(modelData, pan)
                             }
                         }
                         ControlStrip {
@@ -153,13 +155,13 @@ ColumnLayout {
                             tag: Theme.textSecondary
                             fillColor: Theme.textSecondary
                             meterColor: Theme.textSecondary
-                            value: control.level(Services.input)
+                            value: root.control.level(Services.input)
                             muted: Services.micMuted
-                            pan: control.balance(Services.input)
+                            pan: root.control.balance(Services.input)
                             pannable: !!Services.input && !!Services.input.audio && (Services.input.audio.volumes || []).length === 2
-                            onMoved: value => control.setLevel(Services.input, value, v => Services.setMicVolume(v))
+                            onMoved: value => root.control.setLevel(Services.input, value, v => Services.setMicVolume(v))
                             onMuteClicked: Services.toggleMicMute()
-                            onPanMoved: pan => control.setBalance(Services.input, pan)
+                            onPanMoved: pan => root.control.setBalance(Services.input, pan)
                         }
                     }
                 }

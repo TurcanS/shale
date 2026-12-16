@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -8,7 +9,7 @@ import "../services"
 
 // The bar's items in their zones. Bar.qml puts it in a layer-shell window; previews put it in a plain one.
 Item {
-    id: bar
+    id: root
     required property string outputName
     // The window it is in, the tooltip its buttons share and the tray menu, which open next to it.
     property var window: null
@@ -29,7 +30,7 @@ Item {
     // The now-playing button while it exists, for the hover card.
     property Item mediaButton: null
     property bool mediaHovered: false
-    readonly property var monitor: Services.workspaces.find(w => w.monitor && w.monitor.name === bar.outputName && w.active)
+    readonly property var monitor: Services.workspaces.find(w => w.monitor && w.monitor.name === root.outputName && w.active)
     // Apps reading a camera through PipeWire: a video source with a device behind it (screen casts have none).
     readonly property var cameraUsers: Services.captureApps(Services.captureLinks.filter(g => (g.source.type & PwNodeType.Video) && g.source.ready && !!g.source.properties["device.api"]))
     // Empty pages: a step above the key colour, so they read as slots rather than as pages.
@@ -41,7 +42,7 @@ Item {
         if (controlActive(detail)) {
             ShellState.close();
         } else {
-            ShellState.open("control", bar.outputName);
+            ShellState.open("control", root.outputName);
             ShellState.detail = detail;
         }
     }
@@ -60,38 +61,36 @@ Item {
     }
     NumberAnimation {
         id: sweeping
-        target: bar
+        target: root
         property: "sweep"
         from: 0
         to: 1.3
         duration: Motion.ms(760)
-        onFinished: bar.sweep = 2
+        onFinished: root.sweep = 2
     }
     Timer {
         id: bootDelay
         // Just as the bar lands (Bar.qml drops it in after an unlock).
         interval: 320
-        onTriggered: bar.boot()
+        onTriggered: root.boot()
     }
     // Items that come and go slide out from beside their neighbour, but not while the bar first fills in.
     property bool settledIn: false
     Timer {
         interval: 1500
         running: true
-        onTriggered: bar.settledIn = true
+        onTriggered: root.settledIn = true
     }
     Component.onCompleted: bootDelay.start()
     Connections {
         target: ShellState
         function onLockedChanged() {
             if (!ShellState.locked && !Motion.calm) {
-                bar.sweep = 0;
+                root.sweep = 0;
                 bootDelay.restart();
             }
         }
     }
-    // This page, for its items: in their own bindings `bar` names their own property.
-    readonly property Item content: bar
     // The time every item on this bar shows.
     readonly property date now: clock.date
     SystemClock {
@@ -104,12 +103,12 @@ Item {
     // The case: floating, it is a rounded strip with a hairline edge; edge to edge, a hairline under it.
     Rectangle {
         anchors.fill: parent
-        radius: bar.edge ? 0 : 12
+        radius: root.edge ? 0 : 12
         color: Theme.caseColor
-        border.width: bar.edge ? 0 : 1
+        border.width: root.edge ? 0 : 1
         border.color: Theme.hairline
         Rectangle {
-            visible: bar.edge
+            visible: root.edge
             anchors.bottom: parent.bottom
             width: parent.width
             height: 1
@@ -118,6 +117,9 @@ Item {
     }
     // One zone; each slot loads its item and hides while the item has nothing to show. Status items next to each
     // other share one key.
+    function isShown(item) {
+        return !!item && item.shown;
+    }
     component Zone: RowLayout {
         id: zoneRow
         required property string name
@@ -125,19 +127,18 @@ Item {
         height: parent.height
         spacing: 5
         Repeater {
-            model: BarItems.runs(bar.layout[zoneRow.name])
+            model: BarItems.runs(root.layout[zoneRow.name])
             Loader {
                 id: slot
                 required property var modelData
-                readonly property var run: modelData
-                readonly property string zone: zoneRow.name
-                sourceComponent: run.status ? statusKey : bar.items[run.ids[0]] || null
+                sourceComponent: modelData.status ? statusKey : root.items[modelData.ids[0]] || null
+                readonly property Item loadedItem: item as Item
                 // Coming and going: a slot opens out from beside its neighbour and seats; it goes at once.
-                readonly property bool wanted: !!item && item.shown
+                readonly property bool wanted: root.isShown(item)
                 property real reveal: wanted ? 1 : 0
                 onWantedChanged: {
                     opening.stop();
-                    if (wanted && bar.settledIn && !Motion.calm) {
+                    if (wanted && root.settledIn && !Motion.calm) {
                         reveal = 0;
                         opening.start();
                     } else {
@@ -155,7 +156,7 @@ Item {
                     easing.bezierCurve: Motion.seatCurve(Motion.ov(0.6))
                 }
                 // The start-up light reaching this slot.
-                readonly property real lit: bar.sweep >= 1.3 || Motion.calm ? 1 : Motion.clamp((bar.sweep * bar.width - zoneRow.x - x) / 240, 0, 1)
+                readonly property real lit: root.sweep >= 1.3 || Motion.calm ? 1 : Motion.clamp((root.sweep * root.width - zoneRow.x - x) / 240, 0, 1)
                 visible: reveal > 0.02
                 clip: reveal < 0.999
                 opacity: Math.min(1, reveal * 1.5) * lit
@@ -163,8 +164,8 @@ Item {
                     y: slot.lit < 1 ? -3 * Motion.travel * (1 - Motion.seat(Motion.ov(1), slot.lit)) : 0
                 }
                 Layout.alignment: Qt.AlignVCenter
-                Layout.preferredWidth: item ? item.implicitWidth * Math.min(1, reveal) : 0
-                Layout.preferredHeight: item ? item.implicitHeight : 0
+                Layout.preferredWidth: loadedItem ? loadedItem.implicitWidth * Math.min(1, reveal) : 0
+                Layout.preferredHeight: loadedItem ? loadedItem.implicitHeight : 0
             }
         }
     }
@@ -176,20 +177,20 @@ Item {
     Zone {
         id: rightZone
         name: "right"
-        x: bar.width - width - 5
+        x: root.width - width - 5
     }
     // Room between the side zones. The middle zone stays centred while it fits there, and moves aside rather than
     // run into a busy side; the clock drops the weather, then the date, when even that is too tight.
     readonly property real centerRoom: rightZone.x - leftZone.x - leftZone.width - 12
     Zone {
         name: "center"
-        x: Math.round(Math.max(leftZone.x + leftZone.width + 5, Math.min((bar.width - width) / 2, rightZone.x - 6 - width)))
+        x: Math.round(Math.max(leftZone.x + leftZone.width + 5, Math.min((root.width - width) / 2, rightZone.x - 6 - width)))
     }
     Component {
         id: statusKey
         Rectangle {
             id: status
-            readonly property var ids: parent && parent.run ? parent.run.ids : []
+            readonly property var slot: parent
             readonly property bool shown: parts.implicitWidth > 0
             implicitWidth: parts.implicitWidth + 12
             implicitHeight: 28
@@ -200,11 +201,11 @@ Item {
                 x: 6
                 height: parent.height
                 Repeater {
-                    model: status.ids
+                    model: status.slot ? status.slot.modelData.ids : []
                     Loader {
                         required property string modelData
-                        sourceComponent: bar.items[modelData] || null
-                        visible: !!item && item.shown
+                        sourceComponent: root.items[modelData] || null
+                        visible: root.isShown(item)
                     }
                 }
             }
@@ -213,109 +214,109 @@ Item {
     Component {
         id: workspacesItem
         BarWorkspaces {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: windowTitleItem
         BarWindowTitle {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: clockItem
         BarClock {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: mediaItem
         BarMedia {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: trayItem
         BarTray {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: recordingItem
         BarRecording {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: privacyItem
         BarPrivacy {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: focusItem
         BarFocus {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: timerItem
         BarTimer {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: airdropItem
         BarAirDrop {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: stayAwakeItem
         BarStayAwake {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: keyboardItem
         BarKeyboard {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: vpnItem
         BarVpn {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: wifiItem
         BarWifi {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: audioItem
         BarAudio {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: batteryItem
         BarBattery {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: controlItem
         BarControl {
-            bar: content
+            bar: root
         }
     }
     Component {
         id: notificationsItem
         BarNotifications {
-            bar: content
+            bar: root
         }
     }
 }

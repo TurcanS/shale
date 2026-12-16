@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import "../core"
@@ -82,7 +83,7 @@ FocusScope {
     }
     function focusFirst() {
         for (let i = 0; i < repeater.count; i++) {
-            const row = repeater.itemAt(i) ? repeater.itemAt(i).item : null;
+            const row = (repeater.itemAt(i) as Loader)?.item as Item;
             if (row && row.activeFocusOnTab && row.enabled) {
                 row.forceActiveFocus(Qt.TabFocusReason);
                 return;
@@ -179,14 +180,14 @@ FocusScope {
                                 spacing: Theme.gapM
                                 // Checkbox and radio entries keep one column for their mark, so labels line up.
                                 C.Icon {
-                                    visible: row.kind === "back" || (!!entry && entry.buttonType > 0)
-                                    name: row.kind === "back" ? "back" : entry && entry.checkState === Qt.Checked ? "check" : ""
+                                    visible: rowButton.row.kind === "back" || (!!rowButton.entry && rowButton.entry.buttonType > 0)
+                                    name: rowButton.row.kind === "back" ? "back" : rowButton.entry && rowButton.entry.checkState === Qt.Checked ? "check" : ""
                                     size: 14
                                     Layout.preferredWidth: 14
                                 }
                                 Image {
-                                    visible: !!entry && !!entry.icon
-                                    source: entry && entry.icon ? entry.icon : ""
+                                    visible: !!rowButton.entry && !!rowButton.entry.icon
+                                    source: rowButton.entry && rowButton.entry.icon ? rowButton.entry.icon : ""
                                     sourceSize.width: 16
                                     sourceSize.height: 16
                                     Layout.preferredWidth: 16
@@ -200,7 +201,7 @@ FocusScope {
                                     Layout.fillWidth: true
                                 }
                                 C.Icon {
-                                    visible: !!entry && !!entry.hasChildren
+                                    visible: !!rowButton.entry && !!rowButton.entry.hasChildren
                                     name: "chevron"
                                     size: 14
                                 }

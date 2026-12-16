@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import "../core"
@@ -7,6 +8,7 @@ import "../components" as C
 // network, and the VPN profiles. The state and requests stay on the Control page (`control`), which keeps them while
 // its pages change.
 ColumnLayout {
+    id: root
     // The Control page this view belongs to: its state, requests and helpers.
     required property var control
     visible: ShellState.detail === "wifi"
@@ -43,23 +45,23 @@ ColumnLayout {
             ControlModuleHeader {
                 title: "Wi-Fi"
                 large: true
-                note: !Network.wifi.powered ? "off" : control.pendingMethod === "wifi.power" ? "updating…"
+                note: !Network.wifi.powered ? "off" : root.control.pendingMethod === "wifi.power" ? "updating…"
                       : wifiModule.networks.length ? wifiModule.networks.length + (wifiModule.networks.length === 1 ? " network nearby" : " networks nearby")
-                      : control.busy ? "looking for networks…" : "no networks found"
+                      : root.control.busy ? "looking for networks…" : "no networks found"
                 Layout.leftMargin: 2
                 Layout.bottomMargin: 4
                 ControlSmallKey {
                     visible: Network.wifi.powered
-                    text: control.pendingMethod === "wifi.scan" || control.scanTimer.running ? "Scanning…" : "Scan"
+                    text: root.control.pendingMethod === "wifi.scan" || root.control.scanTimer.running ? "Scanning…" : "Scan"
                     hint: "Look for networks again"
-                    enabled: !control.acting && !control.scanTimer.running
-                    onClicked: control.perform("wifi.scan", {}, () => control.scanTimer.restart())
+                    enabled: !root.control.acting && !root.control.scanTimer.running
+                    onClicked: root.control.perform("wifi.scan", {}, () => root.control.scanTimer.restart())
                 }
                 C.Switch {
                     hint: Network.wifi.powered ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
                     selected: Network.wifi.powered
-                    enabled: !control.acting
-                    onClicked: control.perform("wifi.power", {powered: !Network.wifi.powered}, () => control.refresh())
+                    enabled: !root.control.acting
+                    onClicked: root.control.perform("wifi.power", {powered: !Network.wifi.powered}, () => root.control.refresh())
                 }
             }
             // The network in use: a raised key with a filled accent tile, its signal, Disconnect and Forget.
@@ -101,22 +103,22 @@ ColumnLayout {
                         ControlSmallKey {
                             text: "Disconnect"
                             rest: Theme.keyHover
-                            enabled: !control.acting
-                            onClicked: control.perform("wifi.disconnect", {}, () => control.refresh())
+                            enabled: !root.control.acting
+                            onClicked: root.control.perform("wifi.disconnect", {}, () => root.control.refresh())
                         }
                         ControlSmallKey {
                             text: "Forget"
                             hint: "Forget this network"
                             rest: Theme.keyHover
-                            enabled: !control.acting
+                            enabled: !root.control.acting
                             onClicked: {
-                                control.dnsPath = "";
-                                control.forgetPath = wifiModule.current.path;
+                                root.control.dnsPath = "";
+                                root.control.forgetPath = wifiModule.current.path;
                             }
                         }
                     }
                     RowLayout {
-                        visible: !!wifiModule.current && control.forgetPath === wifiModule.current.path
+                        visible: !!wifiModule.current && root.control.forgetPath === wifiModule.current.path
                         Layout.fillWidth: true
                         spacing: Theme.gapS
                         C.Label {
@@ -127,22 +129,22 @@ ColumnLayout {
                         ControlSmallKey {
                             text: "Cancel"
                             rest: Theme.keyHover
-                            onClicked: control.forgetPath = ""
+                            onClicked: root.control.forgetPath = ""
                         }
                         C.Button {
                             text: "Forget"
                             danger: true
                             implicitHeight: 28
-                            onClicked: control.perform("wifi.forget", {path: wifiModule.current.path}, () => {
-                                control.forgetPath = "";
-                                control.refresh();
+                            onClicked: root.control.perform("wifi.forget", {path: wifiModule.current.path}, () => {
+                                root.control.forgetPath = "";
+                                root.control.refresh();
                             })
                         }
                     }
                     // Its DNS, kept with this network only: other networks, and the sign-in pages of café and
                     // campus networks, keep the DNS they give out.
                     RowLayout {
-                        visible: wifiModule.dnsText !== "" && control.forgetPath !== wifiModule.current.path && control.dnsPath !== wifiModule.current.path
+                        visible: wifiModule.dnsText !== "" && root.control.forgetPath !== wifiModule.current.path && root.control.dnsPath !== wifiModule.current.path
                         Layout.fillWidth: true
                         spacing: Theme.gapS
                         C.Label {
@@ -160,12 +162,12 @@ ColumnLayout {
                             text: "Change"
                             hint: "Choose this network's DNS servers"
                             rest: Theme.keyHover
-                            enabled: !control.acting
-                            onClicked: control.openDns(wifiModule.current)
+                            enabled: !root.control.acting
+                            onClicked: root.control.openDns(wifiModule.current)
                         }
                     }
                     ColumnLayout {
-                        visible: !!wifiModule.current && control.dnsPath === wifiModule.current.path
+                        visible: !!wifiModule.current && root.control.dnsPath === wifiModule.current.path
                         Layout.fillWidth: true
                         spacing: 6
                         C.Segmented {
@@ -173,32 +175,32 @@ ColumnLayout {
                             proportional: true
                             segmentHeight: 32
                             trackColor: Qt.rgba(0, 0, 0, 0.25)
-                            enabled: !control.busy
+                            enabled: !root.control.busy
                             model: [{key: "auto", text: "Automatic", hint: "The DNS this network gives out"},
                                     {key: "cloudflare", text: "Cloudflare", hint: "1.1.1.1 and 1.0.0.1"},
                                     {key: "google", text: "Google", hint: "8.8.8.8 and 8.8.4.4"},
                                     {key: "custom", text: "Custom", hint: "Servers you type in"}]
-                            current: control.dnsMode
+                            current: root.control.dnsMode
                             onActivated: key => {
-                                control.dnsMode = key;
+                                root.control.dnsMode = key;
                                 if (key === "custom")
                                     Qt.callLater(() => dnsField.forceActiveFocus());
                             }
                         }
                         C.Field {
                             id: dnsField
-                            visible: control.dnsMode === "custom"
+                            visible: root.control.dnsMode === "custom"
                             Layout.fillWidth: true
                             implicitHeight: 34
                             font.pixelSize: Theme.body
                             placeholderText: "Servers, like 9.9.9.9 149.112.112.112"
                             Accessible.name: "DNS servers"
-                            enabled: !control.busy
-                            text: control.dnsDraft
-                            onTextChanged: control.dnsDraft = text
-                            onAccepted: control.saveDns()
+                            enabled: !root.control.busy
+                            text: root.control.dnsDraft
+                            onTextChanged: root.control.dnsDraft = text
+                            onAccepted: root.control.saveDns()
                             Keys.onEscapePressed: event => {
-                                control.dnsPath = "";
+                                root.control.dnsPath = "";
                                 event.accepted = true;
                             }
                         }
@@ -206,8 +208,8 @@ ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 6
                             C.Caption {
-                                text: control.dnsMode === "auto" ? "Keep this on networks with a sign-in page."
-                                      : control.dnsMode === "custom" ? "IPv4 or IPv6, separated by spaces."
+                                text: root.control.dnsMode === "auto" ? "Keep this on networks with a sign-in page."
+                                      : root.control.dnsMode === "custom" ? "IPv4 or IPv6, separated by spaces."
                                       : "Encrypted where the network allows it."
                                 color: Theme.mix(Theme.textSecondary, Theme.text, 0.4)
                                 wrapMode: Text.WordWrap
@@ -216,14 +218,14 @@ ColumnLayout {
                             ControlSmallKey {
                                 text: "Cancel"
                                 rest: Theme.keyHover
-                                enabled: !control.busy
-                                onClicked: control.dnsPath = ""
+                                enabled: !root.control.busy
+                                onClicked: root.control.dnsPath = ""
                             }
                             ControlSmallKey {
                                 accent: true
-                                text: control.pendingMethod === "wifi.dns" ? "Saving…" : "Save"
-                                enabled: !control.busy && (control.dnsMode !== "custom" || control.dnsDraft.trim() !== "")
-                                onClicked: control.saveDns()
+                                text: root.control.pendingMethod === "wifi.dns" ? "Saving…" : "Save"
+                                enabled: !root.control.busy && (root.control.dnsMode !== "custom" || root.control.dnsDraft.trim() !== "")
+                                onClicked: root.control.saveDns()
                             }
                         }
                     }
@@ -235,7 +237,7 @@ ColumnLayout {
                     id: networkRow
                     required property var modelData
                     readonly property bool secured: modelData.type !== "open"
-                    readonly property bool asking: !!control.selectedNetwork && control.selectedNetwork.path === modelData.path
+                    readonly property bool asking: !!root.control.selectedNetwork && root.control.selectedNetwork.path === modelData.path
                     Layout.fillWidth: true
                     implicitHeight: networkColumn.implicitHeight
                     radius: Theme.radiusKey
@@ -252,18 +254,18 @@ ColumnLayout {
                             rightPadding: 6
                             cornerRadius: Theme.radiusKey
                             hint: networkRow.modelData.name
-                            enabled: !control.acting
+                            enabled: !root.control.acting
                             Accessible.name: networkRow.modelData.name + (networkRow.secured ? ", secured" : ", open") + ", " + Math.round(networkRow.modelData.signal) + "% signal"
                             onClicked: {
                                 const network = networkRow.modelData;
                                 if (networkRow.asking)
-                                    control.cancelPassword();
+                                    root.control.cancelPassword();
                                 else if (!networkRow.secured || network.saved)
-                                    control.perform("wifi.connect", {path: network.path}, () => control.refresh());
+                                    root.control.perform("wifi.connect", {path: network.path}, () => root.control.refresh());
                                 else {
-                                    control.passwordDraft = "";
-                                    control.passwordVisible = false;
-                                    control.selectedNetwork = network;
+                                    root.control.passwordDraft = "";
+                                    root.control.passwordVisible = false;
+                                    root.control.selectedNetwork = network;
                                 }
                             }
                             background: Rectangle {
@@ -279,7 +281,7 @@ ColumnLayout {
                             contentItem: RowLayout {
                                 spacing: Theme.gapM
                                 ControlSignalIcon {
-                                    bars: control.signalBars(networkRow.modelData.signal)
+                                    bars: root.control.signalBars(networkRow.modelData.signal)
                                 }
                                 C.Label {
                                     text: networkRow.modelData.name
@@ -311,7 +313,7 @@ ColumnLayout {
                                     hint: "Forget network"
                                     implicitWidth: 28
                                     implicitHeight: 28
-                                    onClicked: control.forgetPath = networkRow.modelData.path
+                                    onClicked: root.control.forgetPath = networkRow.modelData.path
                                 }
                             }
                         }
@@ -324,10 +326,9 @@ ColumnLayout {
                             active: networkRow.asking
                             visible: active
                             sourceComponent: passwordForm
-                            onLoaded: item.focusField()
                         }
                         RowLayout {
-                            visible: control.forgetPath === networkRow.modelData.path
+                            visible: root.control.forgetPath === networkRow.modelData.path
                             Layout.fillWidth: true
                             Layout.leftMargin: 40
                             Layout.rightMargin: 6
@@ -340,15 +341,15 @@ ColumnLayout {
                             }
                             ControlSmallKey {
                                 text: "Cancel"
-                                onClicked: control.forgetPath = ""
+                                onClicked: root.control.forgetPath = ""
                             }
                             C.Button {
                                 text: "Forget"
                                 danger: true
                                 implicitHeight: 28
-                                onClicked: control.perform("wifi.forget", {path: networkRow.modelData.path}, () => {
-                                    control.forgetPath = "";
-                                    control.refresh();
+                                onClicked: root.control.perform("wifi.forget", {path: networkRow.modelData.path}, () => {
+                                    root.control.forgetPath = "";
+                                    root.control.refresh();
                                 })
                             }
                         }
@@ -366,28 +367,29 @@ ColumnLayout {
             }
             // A network that doesn't announce its name: typed in, with its password or none.
             ControlSmallKey {
-                visible: Network.wifi.powered && !control.hiddenOpen
+                visible: Network.wifi.powered && !root.control.hiddenOpen
                 text: "Join a hidden network"
                 glyph: "plus"
                 Layout.topMargin: 2
                 onClicked: {
-                    control.hiddenOpen = true;
+                    root.control.hiddenOpen = true;
                     hiddenName.forceActiveFocus();
                 }
             }
             ColumnLayout {
-                visible: control.hiddenOpen
+                id: hiddenForm
+                visible: root.control.hiddenOpen
                 Layout.fillWidth: true
                 Layout.topMargin: 2
                 spacing: 6
                 function join() {
-                    if (control.busy || hiddenName.text.trim() === "")
+                    if (root.control.busy || hiddenName.text.trim() === "")
                         return;
-                    control.perform("wifi.hidden", {ssid: hiddenName.text.trim(), password: hiddenPassword.text}, () => {
+                    root.control.perform("wifi.hidden", {ssid: hiddenName.text.trim(), password: hiddenPassword.text}, () => {
                         hiddenName.text = "";
                         hiddenPassword.text = "";
-                        control.hiddenOpen = false;
-                        control.refresh();
+                        root.control.hiddenOpen = false;
+                        root.control.refresh();
                     });
                 }
                 C.Field {
@@ -399,7 +401,7 @@ ColumnLayout {
                     Accessible.name: "Hidden network name"
                     onAccepted: hiddenPassword.forceActiveFocus()
                     Keys.onEscapePressed: event => {
-                        control.hiddenOpen = false;
+                        root.control.hiddenOpen = false;
                         event.accepted = true;
                     }
                 }
@@ -414,26 +416,26 @@ ColumnLayout {
                         placeholderText: "Password, or empty if open"
                         Accessible.name: "Hidden network password"
                         echoMode: TextInput.Password
-                        onAccepted: parent.parent.join()
+                        onAccepted: hiddenForm.join()
                         Keys.onEscapePressed: event => {
-                            control.hiddenOpen = false;
+                            root.control.hiddenOpen = false;
                             event.accepted = true;
                         }
                     }
                     ControlSmallKey {
                         text: "Cancel"
                         implicitHeight: 34
-                        enabled: !control.busy
-                        onClicked: control.hiddenOpen = false
+                        enabled: !root.control.busy
+                        onClicked: root.control.hiddenOpen = false
                     }
                     C.Button {
                         accent: true
-                        text: control.busy && control.pendingMethod === "wifi.hidden" ? "Joining…" : "Join"
+                        text: root.control.busy && root.control.pendingMethod === "wifi.hidden" ? "Joining…" : "Join"
                         implicitHeight: 34
                         cornerRadius: 9
                         labelSize: Theme.label
-                        enabled: !control.busy && hiddenName.text.trim() !== ""
-                        onClicked: parent.parent.join()
+                        enabled: !root.control.busy && hiddenName.text.trim() !== ""
+                        onClicked: hiddenForm.join()
                     }
                 }
             }
@@ -447,7 +449,7 @@ ColumnLayout {
                     model: Network.vpn.connections || []
                     C.Chip {
                         required property var modelData
-                        readonly property bool pending: control.busy && control.pendingVpn === modelData.path
+                        readonly property bool pending: root.control.busy && root.control.pendingVpn === modelData.path
                         readonly property string kind: modelData.kind === "wireguard" ? "WireGuard" : modelData.kind === "openvpn" ? "OpenVPN" : modelData.kind || ""
                         glyph: "shield"
                         rest: Theme.key
@@ -455,19 +457,19 @@ ColumnLayout {
                         hint: (pending ? (modelData.state === "on" ? "Disconnecting…" : "Connecting… Enter any password NetworkManager asks for")
                                : ({on: "Connected", connecting: "Connecting…", disconnecting: "Disconnecting…"})[modelData.state] || "Off") + (kind ? " · " + kind : "")
                         selected: modelData.state !== "off"
-                        enabled: !control.acting
+                        enabled: !root.control.acting
                         Accessible.role: Accessible.CheckBox
                         Accessible.checkable: true
                         Accessible.checked: selected
                         onClicked: {
-                            control.pendingVpn = modelData.path;
-                            control.perform(modelData.state === "off" ? "vpn.connect" : "vpn.disconnect", {path: modelData.path}, () => Network.refreshVpn());
+                            root.control.pendingVpn = modelData.path;
+                            root.control.perform(modelData.state === "off" ? "vpn.connect" : "vpn.disconnect", {path: modelData.path}, () => Network.refreshVpn());
                         }
                     }
                 }
             }
             C.Caption {
-                visible: control.busy && control.pendingMethod === "vpn.connect"
+                visible: root.control.busy && root.control.pendingMethod === "vpn.connect"
                 text: "Connecting… Enter any password NetworkManager asks for"
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
@@ -480,26 +482,24 @@ ColumnLayout {
         id: passwordForm
         RowLayout {
             spacing: 6
-            function focusField() {
-                passwordField.forceActiveFocus();
-            }
+            Component.onCompleted: passwordField.forceActiveFocus()
             C.Field {
                 id: passwordField
                 Layout.fillWidth: true
                 implicitHeight: 34
                 font.pixelSize: Theme.body
                 placeholderText: "Password"
-                Accessible.name: "Password for " + (control.selectedNetwork ? control.selectedNetwork.name : "Wi-Fi")
-                echoMode: control.passwordVisible ? TextInput.Normal : TextInput.Password
-                text: control.passwordDraft
-                onTextChanged: control.passwordDraft = text
-                onAccepted: control.connectSelected()
+                Accessible.name: "Password for " + (root.control.selectedNetwork ? root.control.selectedNetwork.name : "Wi-Fi")
+                echoMode: root.control.passwordVisible ? TextInput.Normal : TextInput.Password
+                text: root.control.passwordDraft
+                onTextChanged: root.control.passwordDraft = text
+                onAccepted: root.control.connectSelected()
                 Keys.onEscapePressed: event => {
-                    if (control.busy) {
+                    if (root.control.busy) {
                         event.accepted = false;
                         return;
                     }
-                    control.cancelPassword();
+                    root.control.cancelPassword();
                     event.accepted = true;
                 }
                 background: Rectangle {
@@ -515,21 +515,21 @@ ColumnLayout {
                 }
             }
             C.Button {
-                glyph: control.passwordVisible ? "eye-off" : "eye"
+                glyph: root.control.passwordVisible ? "eye-off" : "eye"
                 flat: true
-                hint: control.passwordVisible ? "Hide password" : "Show password"
+                hint: root.control.passwordVisible ? "Hide password" : "Show password"
                 implicitWidth: 34
                 implicitHeight: 34
-                onClicked: control.passwordVisible = !control.passwordVisible
+                onClicked: root.control.passwordVisible = !root.control.passwordVisible
             }
             C.Button {
                 accent: true
-                text: control.busy ? "Joining…" : "Join"
+                text: root.control.busy ? "Joining…" : "Join"
                 implicitHeight: 34
                 cornerRadius: 9
                 labelSize: Theme.label
-                enabled: !control.busy && !!control.selectedNetwork
-                onClicked: control.connectSelected()
+                enabled: !root.control.busy && !!root.control.selectedNetwork
+                onClicked: root.control.connectSelected()
             }
         }
     }

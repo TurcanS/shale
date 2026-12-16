@@ -1,6 +1,5 @@
 pragma Singleton
 import QtQuick
-import Quickshell
 import "../core"
 
 // Whether a newer Shale is on GitHub and what it changes. helpers/update.py asks GitHub at most every 12 hours;

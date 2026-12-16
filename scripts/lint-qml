@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from either checkout, passing the QML files to check.
+# Check the whole shell by default, or just the files named on the command line.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 lint=${QMLLINT:-/usr/lib/qt6/bin/qmllint}
@@ -16,9 +16,30 @@ if [[ -x "$qtpaths" ]] && qml=$("$qtpaths" -query QT_INSTALL_QML) && [[ -d "$qml
         echo 'module Quickshell.Hyprland'
         printf 'typeinfo %s\n' "$qml"/Quickshell/Hyprland/_*/*.qmltypes
     } > "$imports/Quickshell/Hyprland/qmldir"
-    args+=(-I "$imports")
+
+    # Quickshell creates PanelWindow through its platform backend. Qt's generated
+    # window metadata describes only the abstract interface and opaque core types.
+    # Load both sets together so qmllint checks screen, popup and margin properties.
+    qs=$qml/Quickshell
+    out=$imports/Quickshell
+    if [[ -f "$qs/_Window/quickshell-window.qmltypes" && -f "$qs/quickshell-core.qmltypes" ]]; then
+        printf '%s\n' 'module Quickshell' 'depends QtQuick' 'typeinfo core.qmltypes' 'typeinfo window.qmltypes' > "$out/qmldir"
+        sed -E '
+            /name: "PanelWindowInterface"/,/exportMetaObjectRevisions/ { /isCreatable: false/d; }
+            /isTypeOpaque: true; name: "(Margins|PendingRegion|PopupAnchor|QuickshellScreenInfo)"/d
+        ' "$qs/_Window/quickshell-window.qmltypes" > "$out/window.qmltypes"
+        # PopupAnchor accepts Edges flags. The generated file separates the enum from its flags.
+        sed '
+            /name: "Edges"$/,/values: /s/name: "Enum"/name: "Flags"; alias: "Enum"; isFlag: true/
+            /isTypeOpaque: true; name: "Edges::Flags"/d
+        ' "$qs/quickshell-core.qmltypes" > "$out/core.qmltypes"
+    fi
+    args+=(--bare -I "$imports" -I "$qml")
 fi
 # Singleton files and their qmldir entries must use the same path form.
+if (( $# == 0 )); then
+    set -- "$root"/shell.qml "$root"/{components,core,features,services}/*.qml
+fi
 for file in "$@"; do
     args+=("$(realpath "$file")")
 done

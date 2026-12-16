@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import "../components" as C
 import "../core"
 import QtQuick

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import "../core"
@@ -21,7 +22,7 @@ RowLayout {
             required property var modelData
             implicitWidth: 28
             hint: modelData.tooltipTitle || modelData.title || modelData.id
-            tooltip: bar.tooltip
+            tooltip: tray.bar.tooltip
             contentItem: Item {
                 Image {
                     anchors.centerIn: parent
@@ -33,19 +34,19 @@ RowLayout {
                     fillMode: Image.PreserveAspectFit
                 }
             }
-            selected: !!bar.trayMenu && bar.trayMenu.shown && bar.trayMenu.item === modelData
-            onClicked: modelData.onlyMenu ? bar.trayMenu.toggle(modelData, bar.window, trayButton) : modelData.activate()
+            selected: !!tray.bar.trayMenu && tray.bar.trayMenu.shown && tray.bar.trayMenu.item === modelData
+            onClicked: modelData.onlyMenu ? tray.bar.trayMenu.toggle(modelData, tray.bar.window, trayButton) : modelData.activate()
             TapHandler {
                 acceptedButtons: Qt.RightButton
                 onTapped: {
-                    bar.tooltip.hide(trayButton, true);
-                    bar.trayMenu.toggle(trayButton.modelData, bar.window, trayButton);
+                    tray.bar.tooltip.hide(trayButton, true);
+                    tray.bar.trayMenu.toggle(trayButton.modelData, tray.bar.window, trayButton);
                 }
             }
             TapHandler {
                 acceptedButtons: Qt.MiddleButton
                 onTapped: {
-                    bar.tooltip.hide(trayButton, true);
+                    tray.bar.tooltip.hide(trayButton, true);
                     trayButton.modelData.secondaryActivate();
                 }
             }
@@ -65,8 +66,8 @@ RowLayout {
         implicitWidth: 28
         glyph: "tray"
         hint: "System tray"
-        tooltip: bar.tooltip
-        selected: bar.controlActive("tray")
-        onClicked: bar.toggleControl("tray")
+        tooltip: tray.bar.tooltip
+        selected: tray.bar.controlActive("tray")
+        onClicked: tray.bar.toggleControl("tray")
     }
 }

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import "../core"
@@ -58,8 +59,6 @@ ColumnLayout {
     // A chosen swatch or the wallpaper key wears a 2 px ring of its colour, a little away from its edge.
     component Ring: Rectangle {
         property color tint: Theme.accent
-        anchors.fill: parent
-        anchors.margins: -4
         radius: height / 2
         color: "transparent"
         border.width: 2
@@ -110,6 +109,8 @@ ColumnLayout {
                         sunk: wallpaperKey.sunk
                     }
                     Ring {
+                        anchors.fill: parent
+                        anchors.margins: -4
                         visible: wallpaperKey.selected
                     }
                 }
@@ -138,6 +139,8 @@ ColumnLayout {
                         radius: 14
                         color: swatch.modelData.color
                         Ring {
+                            anchors.fill: parent
+                            anchors.margins: -4
                             visible: swatch.selected || swatch.hovered
                             tint: swatch.selected ? swatch.modelData.color : Theme.edge
                         }

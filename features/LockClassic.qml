@@ -11,6 +11,7 @@ Item {
     required property var context
     property string screenName: ""
     property real reveal: 0
+    readonly property Translate rise: Translate { y: Theme.reduced ? 0 : (1 - root.reveal) * 14 }
     Component.onCompleted: reveal = 1
     opacity: context.unlocking ? 0 : reveal
     Behavior on opacity {
@@ -34,7 +35,7 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: Math.round(root.height * 0.145)
         spacing: 6
-        transform: Translate { y: Theme.reduced ? 0 : (1 - root.reveal) * 14 }
+        transform: root.rise
         C.Label {
             text: Qt.formatDateTime(clock.date, "dddd, d MMMM")
             color: Theme.tint(Theme.text, 0.85)
@@ -79,7 +80,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Math.max(48, Math.round(root.height * 0.133))
-        transform: Translate { y: Theme.reduced ? 0 : (1 - root.reveal) * 14 }
+        transform: root.rise
     }
 
     // Bottom left: what's playing (with play/pause and next) and the keyboard layout.

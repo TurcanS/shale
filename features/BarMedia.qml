@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import "../core"
@@ -26,14 +27,14 @@ BarKey {
         bar.mediaHovered = false;
     }
     HoverHandler {
-        onHoveredChanged: bar.mediaHovered = hovered
+        onHoveredChanged: mediaButton.bar.mediaHovered = hovered
     }
     contentItem: RowLayout {
         spacing: 8
         C.CoverArt {
             id: cover
             // Moves while playing: the live spectrum when the visualizer runs, otherwise three bars on a loop.
-            readonly property bool live: bar.onScreen && mediaButton.visible && NowPlaying.playing && ShellState.setting("visualizer") && !Theme.reduced && !Theme.lowPower
+            readonly property bool live: mediaButton.bar.onScreen && mediaButton.visible && NowPlaying.playing && ShellState.setting("visualizer") && !Theme.reduced && !Theme.lowPower
             Layout.preferredWidth: 20
             Layout.preferredHeight: 20
             radius: 5

@@ -6,11 +6,11 @@ import "../core"
 import "../components" as C
 
 PanelWindow {
-    id: bar
+    id: barWindow
     required property string outputName
     readonly property bool edge: ShellState.setting("barStyle") === "edge"
     IpcHandler {
-        target: "bar-" + bar.outputName
+        target: "bar-" + barWindow.outputName
         function status(): string {
             return JSON.stringify({control: content.controlActive(""), wifi: content.controlActive("wifi"), audio: content.controlActive("audio"), power: content.controlActive("power"), media: content.controlActive("media"), tray: content.controlActive("tray")});
         }
@@ -22,9 +22,9 @@ PanelWindow {
     }
     // Floating, the bar sits 8 px from the screen edges; ShellState.barBottom must match where it ends.
     margins {
-        top: bar.edge ? 0 : 8
-        left: bar.edge ? 0 : 8
-        right: bar.edge ? 0 : 8
+        top: barWindow.edge ? 0 : 8
+        left: barWindow.edge ? 0 : 8
+        right: barWindow.edge ? 0 : 8
     }
     implicitHeight: 38
     color: "transparent"
@@ -35,17 +35,17 @@ PanelWindow {
     exclusiveZone: implicitHeight
     // Stays mapped under the lock screen: unmapping would hand its space to the windows, and they would all
     // shrink back into place as the session unlocks.
-    visible: !(ShellState.setting("hideFullscreen") && content.monitor && content.monitor.hasFullscreen) && ShellState.setting("hiddenOutputs").indexOf(bar.outputName) < 0
+    visible: !(ShellState.setting("hideFullscreen") && content.monitor && content.monitor.hasFullscreen) && ShellState.setting("hiddenOutputs").indexOf(barWindow.outputName) < 0
     BarContent {
         id: content
         anchors.fill: parent
-        outputName: bar.outputName
-        window: bar
+        outputName: barWindow.outputName
+        window: barWindow
         tooltip: barTooltip
-        trayMenu: trayMenu
-        onScreen: bar.visible && !ShellState.locked
-        opacity: bar.arrival
-        transform: Translate { y: -(1 - bar.arrival) * 14 }
+        trayMenu: menu
+        onScreen: barWindow.visible && !ShellState.locked
+        opacity: barWindow.arrival
+        transform: Translate { y: -(1 - barWindow.arrival) * 14 }
     }
     // Lifts away as the desktop folds into the lock screen, and drops back in just behind the reveal after an unlock.
     property real arrival: 1
@@ -58,14 +58,14 @@ PanelWindow {
             if (ShellState.locked) {
                 leave.restart();
             } else {
-                bar.arrival = 0;
+                barWindow.arrival = 0;
                 arrive.restart();
             }
         }
     }
     NumberAnimation {
         id: leave
-        target: bar
+        target: barWindow
         property: "arrival"
         to: 0
         duration: Theme.reduced ? 0 : Theme.lowPower ? 140 : 240
@@ -75,7 +75,7 @@ PanelWindow {
         id: arrive
         PauseAnimation { duration: Theme.reduced ? 0 : 180 }
         NumberAnimation {
-            target: bar
+            target: barWindow
             property: "arrival"
             to: 1
             duration: Theme.reduced ? 0 : Theme.lowPower ? 200 : 420
@@ -83,11 +83,11 @@ PanelWindow {
         }
     }
     TrayMenu {
-        id: trayMenu
+        id: menu
     }
     C.Tooltip {
         id: barTooltip
-        anchor.window: bar
+        anchor.window: barWindow
     }
     Item {
         id: mediaFallback
@@ -95,8 +95,8 @@ PanelWindow {
         height: 1
     }
     MediaHoverCard {
-        bar: bar
+        bar: barWindow
         button: content.mediaButton || mediaFallback
-        buttonHovered: content.mediaHovered && !!content.mediaButton && content.mediaButton.visible && bar.visible
+        buttonHovered: content.mediaHovered && !!content.mediaButton && content.mediaButton.visible && barWindow.visible
     }
 }

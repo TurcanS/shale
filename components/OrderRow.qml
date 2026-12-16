@@ -48,9 +48,11 @@ Item {
     // go past what is on screen without the arrow keys. The row stays under the pointer as the page moves.
     property Flickable scroller: null
     function findScroller() {
-        for (let item = parent; item; item = item.parent)
-            if (item.flicking !== undefined && item.contentHeight > item.height)
-                return item;
+        for (let item = parent; item; item = item.parent) {
+            const view = item as Flickable;
+            if (view && view.contentHeight > view.height)
+                return view;
+        }
         return null;
     }
     onDraggingChanged: scroller = dragging ? findScroller() : null

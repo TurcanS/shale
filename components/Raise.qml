@@ -14,7 +14,7 @@ Rectangle {
     anchors.bottomMargin: -1
     // Negative z draws under the parent, so only the edge below the key shows.
     z: -1
-    radius: parent ? parent.radius : 0
+    radius: (parent as Rectangle)?.radius ?? 0
     color: resting ? Theme.restLip : Theme.raisedLip
     opacity: (shown ? 1 : 0) * (1 - Math.min(1, sunk))
     visible: opacity > 0

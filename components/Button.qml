@@ -51,24 +51,24 @@ AbstractButton {
     }
     // The tooltip set here, or else, for an icon-only key with a hint, the one its panel shares (PanelContent's
     // panelTooltip), so keys inside panels name themselves on hover as the bar's do.
-    function hintPopup() {
+    function hintPopup(item) {
         if (tooltip)
             return tooltip;
         if (!iconOnly || hint === "")
             return null;
-        for (let item = parent; item; item = item.parent) {
+        for (; item; item = item.parent) {
             if (item["panelTooltip"] !== undefined)
                 return item["panelTooltip"];
         }
         return null;
     }
     onHoveredChanged: {
-        const popup = hintPopup();
+        const popup = hintPopup(parent);
         if (popup)
             hovered ? popup.show(root) : popup.hide(root, false);
     }
     onPressedChanged: {
-        const popup = hintPopup();
+        const popup = hintPopup(parent);
         if (popup && pressed)
             popup.hide(root, true);
     }
@@ -146,7 +146,7 @@ AbstractButton {
         z: 10
         visible: root.visualFocus
         color: "transparent"
-        radius: root.background && root.background.radius !== undefined ? root.background.radius : root.cornerRadius
+        radius: (root.background as Rectangle)?.radius ?? root.cornerRadius
         border.width: Theme.focusWidth
         border.color: root.accent ? Theme.accentInk : Theme.focusColor
         opacity: Theme.focusOpacity

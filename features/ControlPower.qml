@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
@@ -10,6 +11,7 @@ import "../core/power.js" as PowerNames
 
 // Control → Power: the power modes and the battery.
 ColumnLayout {
+    id: root
     // The Control page this view belongs to: its state, requests and helpers.
     required property var control
     visible: ShellState.detail === "power"
@@ -33,7 +35,7 @@ ColumnLayout {
     }
     C.Label {
         visible: !(PowerModes.profiles.profiles || []).length
-        text: control.busy ? "Loading power modes…" : "Power modes are unavailable on this device."
+        text: root.control.busy ? "Loading power modes…" : "Power modes are unavailable on this device."
         color: Theme.textMuted
         wrapMode: Text.WordWrap
         Layout.fillWidth: true
@@ -47,11 +49,11 @@ ColumnLayout {
             subtitle: PowerNames.modeNote(modelData)
             glyph: PowerNames.modeGlyph(modelData)
             selected: PowerModes.profiles.active === modelData && !(modelData === "performance" && maxRow.selected)
-            enabled: !control.acting
+            enabled: !root.control.acting
             Accessible.role: Accessible.RadioButton
             Accessible.checkable: true
             Accessible.checked: selected
-            onClicked: control.perform("power.set", {
+            onClicked: root.control.perform("power.set", {
                 profile: modelData
             }, r => PowerModes.profiles = r)
         }
@@ -65,11 +67,11 @@ ColumnLayout {
         subtitle: Services.onBattery ? "Plug in the charger to use it" : "Highest CPU and GPU power the firmware allows · louder fans"
         glyph: "bolt"
         selected: PowerModes.profiles.max === true && PowerModes.profiles.active === "performance"
-        enabled: !control.acting && !Services.onBattery
+        enabled: !root.control.acting && !Services.onBattery
         Accessible.role: Accessible.RadioButton
         Accessible.checkable: true
         Accessible.checked: selected
-        onClicked: control.perform("power.max", {}, r => PowerModes.profiles = r)
+        onClicked: root.control.perform("power.max", {}, r => PowerModes.profiles = r)
     }
     C.Label {
         id: tunedHint

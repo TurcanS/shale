@@ -38,9 +38,9 @@ Item {
             Item {
                 visible: root.label !== ""
                 Layout.fillWidth: true
-                implicitHeight: name.implicitHeight
+                implicitHeight: caption.implicitHeight
                 C.Label {
-                    id: name
+                    id: caption
                     width: Math.min(implicitWidth, parent.width - (rowReset.visible ? rowReset.width + Theme.gapXs : 0))
                     text: root.label
                     color: root.enabled ? Theme.text : Theme.textFaint
@@ -48,8 +48,8 @@ Item {
                 }
                 C.RowReset {
                     id: rowReset
-                    x: name.width + Theme.gapXs
-                    y: Math.round((Math.min(name.implicitHeight, name.font.pixelSize * 1.4) - height) / 2)
+                    x: caption.width + Theme.gapXs
+                    y: Math.round((Math.min(caption.implicitHeight, caption.font.pixelSize * 1.4) - height) / 2)
                     key: root.settingKey
                     name: root.label
                 }

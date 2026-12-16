@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import "../core"
-import "../services"
 import "../components" as C
 
 // Settings → General: time and units, search and the terminal, updates.

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
@@ -290,7 +291,7 @@ Item {
     // Sends every particle to its place for the current time. "intro" draws them in from far off, "morph" moves only
     // the digits that changed, "glide" moves everything after a resize, "instant" puts them straight there.
     // Hours and minutes change with one of several transitions, never the same twice running; seconds flip quickly.
-    readonly property var transitions: ["swirl", "rain", "burst", "wave", "arc"]
+    readonly property var digitTransitions: ["swirl", "rain", "burst", "wave", "arc"]
     property string lastTransition: ""
     property string shown: ""
     property real shownOffset: 0
@@ -306,12 +307,16 @@ Item {
                        left + 3 * digitWidth + 2 * step + colonWidth, minutesEnd + secGap, minutesEnd + secGap + secWidth + secStep];
         const slotSize = [perDigit, perDigit, colonCells.length, perDigit, perDigit, perDigit, perDigit];
         const slotStart = [];
-        slotSize.reduce((sum, size) => (slotStart.push(sum), sum + size), 0);
+        let start = 0;
+        for (const size of slotSize) {
+            slotStart.push(start);
+            start += size;
+        }
         const moved = mode !== "morph" || offset !== shownOffset;
         // One transition for every hour and minute digit that changes this time.
         let style = "arc";
         if (mode === "morph") {
-            const choices = transitions.filter(name => name !== lastTransition);
+            const choices = digitTransitions.filter(name => name !== lastTransition);
             style = choices[Math.floor(Math.random() * choices.length)];
         }
         let styled = false;
@@ -328,7 +333,7 @@ Item {
             const inset = (cellStep - size) / 2;
             styled = styled || (mode === "morph" && !seconds);
             for (let j = 0; j < slotSize[slot]; j++) {
-                const p = particles.itemAt(slotStart[slot] + j);
+                const p = particles.itemAt(slotStart[slot] + j) as Particle;
                 if (!p)
                     continue;
                 // Spare particles share a lit cell, hidden, ready for a digit with more cells.
@@ -410,7 +415,7 @@ Item {
             return;
         // Every particle flies out from the clock's centre and toward you as it fades.
         for (let i = 0; i < poolSize; i++) {
-            const p = particles.itemAt(i);
+            const p = particles.itemAt(i) as Particle;
             if (!p)
                 continue;
             const fromX = p.x + p.size / 2 - clockCx, fromY = p.y + p.size / 2 - clockCy;
@@ -628,7 +633,8 @@ Item {
         Repeater {
             id: particles
             model: root.poolSize
-            delegate: Item {
+            delegate: Particle {}
+            component Particle: Item {
                 id: particle
                 required property int index
                 readonly property real seed: Math.random()
@@ -743,6 +749,12 @@ Item {
         }
     }
 
+    readonly property Translate chromeShift: Translate { y: (1 - root.chrome) * 20 }
+    readonly property Translate promptShift: Translate { y: (1 - root.textIn) * 12 + 10 * root.idleness }
+    readonly property Translate statusShift: Translate {
+        x: root.leanX * 4
+        y: root.leanY * 4 + (1 - root.textIn) * 12
+    }
     // Over the clock the date, under it the glance chips.
     C.Label {
         x: root.clockCx - width / 2
@@ -762,10 +774,7 @@ Item {
         x: root.clockCx - width / 2
         y: root.clockY + root.digitHeight + 2.2 * root.step
         opacity: root.textIn * (1 - 0.4 * root.idleness)
-        transform: Translate {
-            x: root.leanX * 4
-            y: root.leanY * 4 + (1 - root.textIn) * 12
-        }
+        transform: root.statusShift
     }
     // The unlock group at the bottom centre; after ten quiet seconds it fades and only the clock stays.
     LockPrompt {
@@ -776,7 +785,7 @@ Item {
         anchors.bottomMargin: Math.max(48, Math.round(root.height * 0.133))
         opacity: root.textIn * (1 - root.idleness)
         onKeyPressed: root.wake()
-        transform: Translate { y: (1 - root.textIn) * 12 + 10 * root.idleness }
+        transform: root.promptShift
     }
 
     // Around the edges, as in the classic style.
@@ -787,7 +796,7 @@ Item {
         anchors.bottomMargin: 28
         spacing: 8
         opacity: root.chrome * (1 - 0.4 * root.idleness)
-        transform: Translate { y: (1 - root.chrome) * 20 }
+        transform: root.chromeShift
         LockMedia {
             maxWidth: Math.max(160, Math.min(360, root.width - 420))
         }
@@ -808,7 +817,7 @@ Item {
         anchors.bottomMargin: 28
         context: root.context
         opacity: root.chrome * (1 - 0.4 * root.idleness)
-        transform: Translate { y: (1 - root.chrome) * 20 }
+        transform: root.chromeShift
         onReleased: prompt.focusField()
     }
 }

@@ -4,7 +4,7 @@ import "../core"
 import "." as C
 
 // A folder setting with its own error and a short confirmation once saved.
-SettingRow {
+C.SettingRow {
     id: folder
     property string key: ""
     property string note: ""

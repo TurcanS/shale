@@ -2,7 +2,7 @@ import QtQuick
 import "." as C
 
 // A row whose control is one button that opens something.
-SettingRow {
+C.SettingRow {
     id: openRow
     property string action: "Open"
     property string glyph: ""

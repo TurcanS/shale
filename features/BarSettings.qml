@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -49,7 +50,7 @@ ColumnLayout {
     function targets() {
         const result = [];
         for (let i = 0; i < zones.count; i++) {
-            const zone = zones.itemAt(i);
+            const zone = zones.itemAt(i) as Zone;
             if (zone && !zone.hidden)
                 result.push({key: zone.modelData, group: zone.group});
         }
@@ -235,7 +236,8 @@ ColumnLayout {
     Repeater {
         id: zones
         model: ["left", "center", "right", "hidden"]
-        ColumnLayout {
+        delegate: Zone {}
+        component Zone: ColumnLayout {
             id: zone
             required property string modelData
             readonly property var ids: root.layout[zone.modelData]

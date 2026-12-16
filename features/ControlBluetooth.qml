@@ -1,12 +1,13 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import Quickshell.Bluetooth
 import "../core"
 import "../services"
 import "../components" as C
 
 // Control → Bluetooth: the adapter switch, Scan, pairing, and the paired and nearby devices.
 C.Card {
+    id: root
     // The Control page this view belongs to: its state, requests and helpers.
     required property var control
     // Called when Control changes page: a half-typed pairing PIN never carries over.
@@ -95,7 +96,7 @@ C.Card {
             }
         }
         Rectangle {
-            visible: !!control.pairing
+            visible: !!root.control.pairing
             Layout.fillWidth: true
             implicitHeight: pairingContent.implicitHeight + 24
             radius: Theme.radiusCard
@@ -108,7 +109,7 @@ C.Card {
                 anchors.margins: 12
                 spacing: Theme.gapS
                 C.Label {
-                    text: control.pairing ? control.pairing.message : ""
+                    text: root.control.pairing ? root.control.pairing.message : ""
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                 }
@@ -117,7 +118,7 @@ C.Card {
                     Layout.fillWidth: true
                     implicitHeight: 36
                     placeholderText: "PIN or passkey"
-                    visible: control.pairing && control.pairing.input
+                    visible: root.control.pairing && root.control.pairing.input
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -129,7 +130,7 @@ C.Card {
                             ShellState.run("bluetooth.reply", {
                                 accept: false
                             });
-                            control.pairing = null;
+                            root.control.pairing = null;
                         }
                     }
                     C.Button {
@@ -137,14 +138,14 @@ C.Card {
                         accent: true
                         implicitHeight: 32
                         Layout.fillWidth: true
-                        enabled: !!control.pairing && (!control.pairing.input || pin.text.trim().length > 0)
+                        enabled: !!root.control.pairing && (!root.control.pairing.input || pin.text.trim().length > 0)
                         onClicked: {
                             ShellState.run("bluetooth.reply", {
                                 accept: true,
                                 value: pin.text
                             });
                             pin.clear();
-                            control.pairing = null;
+                            root.control.pairing = null;
                         }
                     }
                 }
@@ -152,26 +153,26 @@ C.Card {
         }
         // Paired devices, connected first.
         Repeater {
-            model: Services.bluetoothEnabled ? control.pairedDevices : []
+            model: Services.bluetoothEnabled ? root.control.pairedDevices : []
             BluetoothDeviceRow {
                 required property var modelData
                 Layout.fillWidth: true
                 device: modelData
-                working: control.bluetoothWork[modelData.dbusPath] || ""
-                autoConnect: control.autoConnectList.indexOf(String(modelData.address).toUpperCase()) >= 0
-                expanded: control.expandedDevice === modelData.dbusPath
-                locked: control.acting
-                onActivated: control.bluetoothActivate(modelData)
-                onOptionsRequested: control.expandedDevice = expanded ? "" : modelData.dbusPath
-                onAutoConnectToggled: control.toggleAutoConnect(modelData)
+                working: root.control.bluetoothWork[modelData.dbusPath] || ""
+                autoConnect: root.control.autoConnectList.indexOf(String(modelData.address).toUpperCase()) >= 0
+                expanded: root.control.expandedDevice === modelData.dbusPath
+                locked: root.control.acting
+                onActivated: root.control.bluetoothActivate(modelData)
+                onOptionsRequested: root.control.expandedDevice = expanded ? "" : modelData.dbusPath
+                onAutoConnectToggled: root.control.toggleAutoConnect(modelData)
                 onForgetRequested: {
-                    control.expandedDevice = "";
+                    root.control.expandedDevice = "";
                     modelData.forget();
                 }
             }
         }
         C.EmptyState {
-            visible: Services.bluetoothEnabled && control.nearbyDevices.length === 0 && control.pairedDevices.length === 0
+            visible: Services.bluetoothEnabled && root.control.nearbyDevices.length === 0 && root.control.pairedDevices.length === 0
             Layout.fillWidth: true
             Layout.topMargin: Theme.gapM
             Layout.bottomMargin: Theme.gapM
@@ -181,29 +182,29 @@ C.Card {
         }
         // Devices found nearby, to pair.
         C.Caption {
-            visible: Services.bluetoothEnabled && (control.nearbyDevices.length > 0 || control.pairedDevices.length > 0)
-            text: control.nearbyDevices.length > 0 ? "Nearby" : Services.bluetoothScanning ? "Looking for devices in pairing mode…" : "Scan to add a new device"
+            visible: Services.bluetoothEnabled && (root.control.nearbyDevices.length > 0 || root.control.pairedDevices.length > 0)
+            text: root.control.nearbyDevices.length > 0 ? "Nearby" : Services.bluetoothScanning ? "Looking for devices in pairing mode…" : "Scan to add a new device"
             font.pixelSize: Theme.small
             Layout.fillWidth: true
             Layout.leftMargin: 4
             Layout.topMargin: 4
         }
         Repeater {
-            model: Services.bluetoothEnabled ? control.nearbyDevices : []
+            model: Services.bluetoothEnabled ? root.control.nearbyDevices : []
             BluetoothDeviceRow {
                 required property var modelData
                 Layout.fillWidth: true
                 device: modelData
-                locked: control.acting
-                onActivated: control.bluetoothActivate(modelData)
+                locked: root.control.acting
+                onActivated: root.control.bluetoothActivate(modelData)
             }
         }
         ControlSmallKey {
-            visible: Services.bluetoothEnabled && control.hiddenDevices > 0 && !control.showAllDevices
-            text: "Show " + control.hiddenDevices + (control.hiddenDevices === 1 ? " unnamed device" : " unnamed devices")
+            visible: Services.bluetoothEnabled && root.control.hiddenDevices > 0 && !root.control.showAllDevices
+            text: "Show " + root.control.hiddenDevices + (root.control.hiddenDevices === 1 ? " unnamed device" : " unnamed devices")
             rest: "transparent"
             Layout.alignment: Qt.AlignHCenter
-            onClicked: control.showAllDevices = true
+            onClicked: root.control.showAllDevices = true
         }
     }
 }

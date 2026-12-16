@@ -10,7 +10,7 @@ Item {
     // The lists a row may land in: [{key, group}], `group` being the Group that holds that list's OrderRows.
     property var targets: []
     // The row being dragged, or null.
-    property Item row: null
+    property OrderRow row: null
     // {key, index}: the list and the place in it, counted without the dragged row.
     readonly property var drop: row ? find(row.dragOffset) : null
     Layout.fillWidth: true

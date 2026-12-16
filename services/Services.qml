@@ -1,7 +1,6 @@
 pragma Singleton
 import QtQuick
 import QtQml.Models
-import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import Quickshell.Services.Mpris

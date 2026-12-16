@@ -26,7 +26,7 @@ BarLiveChip {
         C.Icon { visible: privacyButton.sharing; name: "cast"; size: 12; color: Theme.accentText }
         // Names the app; more than one shows as "+N".
         C.Label {
-            visible: !bar.compact && privacyButton.apps.length > 0
+            visible: !privacyButton.bar.compact && privacyButton.apps.length > 0
             text: privacyButton.apps.length ? privacyButton.apps[0] + (privacyButton.apps.length > 1 ? " +" + (privacyButton.apps.length - 1) : "") : ""
             color: Theme.text
             font.pixelSize: 11

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -82,14 +83,14 @@ PanelWindow {
             width: spec.width
             height: 214
             source: spec.source
-            onLoaded: {
-                const card = item as WidgetsCard;
+            onLoaded: bindCard(item)
+            function bindCard(card) {
                 card.width = Qt.binding(() => part.width);
                 card.outputName = Qt.binding(() => root.outputName);
-                if ("now" in item)
-                    item.now = Qt.binding(() => clock.date);
-                if ("live" in item)
-                    item.live = Qt.binding(() => root.showing);
+                if ("now" in card)
+                    card.now = Qt.binding(() => clock.date);
+                if ("live" in card)
+                    card.live = Qt.binding(() => root.showing);
             }
         }
     }

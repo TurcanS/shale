@@ -13,7 +13,7 @@ BarKey {
     readonly property string day: style === "time" ? "" : Qt.formatDateTime(bar.now, style === "date-time" ? "ddd d MMM" : "ddd")
     readonly property string temperature: bar.weather && bar.weather.current && bar.weather.current.temperature !== null && bar.weather.current.temperature !== undefined ? bar.weather.current.temperature + "°" : ""
     // In the middle zone it gives up the weather, then the date, before crowding the sides.
-    readonly property real room: parent && parent.zone === "center" ? bar.centerRoom : Infinity
+    readonly property real room: bar.layout.center.includes("clock") ? bar.centerRoom : Infinity
     readonly property real timeWidth: Math.ceil(timeMetrics.advanceWidth) + leftPadding + rightPadding
     readonly property real dayWidth: day !== "" ? Math.ceil(dayMetrics.advanceWidth) + 10 : 0
     readonly property bool showDay: day !== "" && timeWidth + dayWidth <= room
@@ -67,7 +67,7 @@ BarKey {
             visible: clockKey.showWeather
             spacing: Theme.gapXs
             C.Icon {
-                name: bar.weather && bar.weather.current ? bar.weather.current.icon : "cloud"
+                name: clockKey.bar.weather && clockKey.bar.weather.current ? clockKey.bar.weather.current.icon : "cloud"
                 size: 13
                 color: Theme.textMuted
             }

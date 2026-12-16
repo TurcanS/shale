@@ -17,7 +17,7 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
     }
     Label {
-        text: title
+        text: root.title
         font.pixelSize: Theme.body + 1
         font.weight: Font.DemiBold
         Layout.fillWidth: true
@@ -26,7 +26,7 @@ ColumnLayout {
     }
     Label {
         visible: root.description !== ""
-        text: description
+        text: root.description
         color: Theme.textDim
         font.pixelSize: Theme.label
         wrapMode: Text.WordWrap

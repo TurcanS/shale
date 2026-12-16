@@ -1,11 +1,7 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Layouts
-import QtQuick.Shapes
-import Quickshell
-import Quickshell.Services.Pipewire
 import "../core"
-import "../core/barItems.js" as BarItems
 import "../services"
 import "../components" as C
 
@@ -52,8 +48,8 @@ Rectangle {
         id: strip
         // Empty pages 1…N shown as well, unless they belong to another screen.
         readonly property int slots: ShellState.setting("workspaceSlots")
-        readonly property int activeId: bar.monitor ? bar.monitor.id : (Services.focusedWorkspace ? Services.focusedWorkspace.id : 1)
-        readonly property var occupied: Services.workspaces.filter(w => w.id > 0 && w.monitor && w.monitor.name === bar.outputName && (w.id === activeId || Services.windows.some(win => win.workspace && win.workspace.id === w.id))).sort((a, b) => a.id - b.id)
+        readonly property int activeId: pages.bar.monitor ? pages.bar.monitor.id : (Services.focusedWorkspace ? Services.focusedWorkspace.id : 1)
+        readonly property var occupied: Services.workspaces.filter(w => w.id > 0 && w.monitor && w.monitor.name === pages.bar.outputName && (w.id === activeId || Services.windows.some(win => win.workspace && win.workspace.id === w.id))).sort((a, b) => a.id - b.id)
         function syncWorkspaces() {
             if (!workspaceModel || !occupied)
                 return;
@@ -61,7 +57,7 @@ Rectangle {
             if (!entries.some(w => w.workspaceId === activeId) && activeId > 0)
                 entries.push({ workspaceId: activeId, workspaceName: String(activeId), urgent: false, empty: false });
             for (let id = 1; id <= slots; ++id)
-                if (!entries.some(w => w.workspaceId === id) && !Services.workspaces.some(w => w.id === id && w.monitor && w.monitor.name !== bar.outputName))
+                if (!entries.some(w => w.workspaceId === id) && !Services.workspaces.some(w => w.id === id && w.monitor && w.monitor.name !== pages.bar.outputName))
                     entries.push({ workspaceId: id, workspaceName: String(id), urgent: false, empty: true });
             entries.sort((a, b) => a.workspaceId - b.workspaceId);
             for (let i = workspaceModel.count - 1; i >= 0; --i)
@@ -99,7 +95,7 @@ Rectangle {
             readonly property bool current: strip.activeId === workspaceId
             // The page the pill sits on: the current one, or the one the self-test has reached.
             readonly property bool lit: pages.testAt >= 0 ? index === pages.testAt : current
-            readonly property color tint: lit ? Theme.accent : urgent ? Theme.warning : page.hovered ? Theme.textSecondary : empty ? bar.emptyPage : Theme.textDim
+            readonly property color tint: lit ? Theme.accent : urgent ? Theme.warning : page.hovered ? Theme.textSecondary : empty ? pages.bar.emptyPage : Theme.textDim
             // The current page stretches into a lit pill.
             property real markWidth: pages.dots ? (lit ? 22 : 7) : (lit ? 22 : 16)
             width: markWidth + 5

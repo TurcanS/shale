@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -102,6 +103,7 @@ Rectangle {
                 // Left and right; the right one trails a little so the pair reads as stereo.
                 model: [6, 12]
                 Rectangle {
+                    id: channel
                     required property real modelData
                     required property int index
                     x: modelData
@@ -113,7 +115,7 @@ Rectangle {
                     Rectangle {
                         anchors.bottom: parent.bottom
                         width: parent.width
-                        height: parent.height * (strip.silent ? 0 : strip.meter * (index ? 0.94 : 1))
+                        height: parent.height * (strip.silent ? 0 : strip.meter * (channel.index ? 0.94 : 1))
                         gradient: Gradient {
                             GradientStop { position: 0; color: strip.meterColor }
                             GradientStop { position: 1; color: Theme.accentSoft }
